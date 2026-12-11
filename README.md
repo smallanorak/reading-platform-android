@@ -20,11 +20,66 @@ APK 命名固定为 `reading-platform.apk`，放到服务器 `/var/www/reading-a
 
 ## 状态
 
-P0 设计完成，代码待开工。
+1.0.0 已完成自测并上线：书城、详情、EPUB 分章阅读、书架、书签、笔记、离线下载均可在真机（模拟器）跑通，APK 已发布到下载页。
 
 ## 技术栈
 
-Kotlin 1.9 / minSdk 26 / targetSdk 34 / MVVM + View 体系 / Hilt / Room / Retrofit / Coil / WorkManager
+Kotlin 1.9.24 / AGP 8.5.2 / Gradle 8.7 / compileSdk 34 / minSdk 26 / View 体系 + ViewBinding / OkHttp + Gson / Coil / Coroutines / Material 3。
+（初版为降低构建风险未引入 Hilt / Room / Retrofit，本地状态走 SharedPreferences，是否需要引入见下方「后续」）
+
+## 工程结构
+
+单 module，`app/src/main/java/com/reading/platform/app/`：
+
+```
+App.kt                 全局初始化（设备号、会话）
+data/Session.kt        令牌、设备号、字号/夜间等本地设置
+data/Models.kt         接口 DTO
+data/Api.kt            C 端接口封装 + 相对地址补全
+data/Downloader.kt     应用内离线下载（OkHttp 落盘 + 进度回调）
+ui/MainActivity.kt     单 Activity + 四个 Tab
+ui/StoreFragment.kt    书城（搜索、分类、分页）
+ui/ShelfFragment.kt    书架（继续读、进度）
+ui/NoteFragment.kt     笔记列表
+ui/MineFragment.kt     我的（注册、服务地址、设置）
+ui/BookDetailActivity.kt  详情（简介、目录、加入书架、下载）
+ui/ReaderActivity.kt      阅读器（WebView 分章、字号、夜间、书签、划线笔记）
+ui/Adapters.kt、ui/Ui.kt  列表适配器与通用 UI 工具
+```
+
+## 构建
+
+需要 JDK 17、Android SDK（platform 34 / build-tools 34.0.0）。本机开发环境装在 D 盘：
+
+```powershell
+$env:JAVA_HOME='D:\Java\jdk-17'
+$env:ANDROID_HOME='D:\Android\sdk'
+$env:GRADLE_USER_HOME='D:\Android\gradle-home'   # 默认 C 盘缓存会 AccessDenied，必须改到 D 盘
+& 'D:\Android\gradle\gradle-8.7\bin\gradle.bat' assembleRelease --no-daemon
+```
+
+产物：`app/build/outputs/apk/release/app-release.apk`（约 5.5MB，已用 `keystore/reading-release.jks` 签名）。
+接口基址在 `app/build.gradle.kts` 的 `BuildConfig.API_BASE`，默认 `http://www.nohub.site/reading/api`，可用 `-PapiBase=` 覆盖。
+
+## 发布 APK
+
+1. 把 `app-release.apk` 改名为 `reading-platform.apk` 上传到服务器 `/var/www/reading-app/`；
+2. 或放到服务器 `/srv/nohub/reading-platform-android/dist/reading-platform.apk`，执行 `/srv/nohub/build.sh reading` 时由 `deploy_reading_app` 自动拷贝并重算二维码；
+3. 下载页按文件是否存在自动亮起下载按钮，无需改页面。
+
+## 自测记录
+
+截图在 `docs/screenshots/`：书城 → 详情 → 阅读器（EPUB 分章、夜间模式）→ 书架 → 书签/笔记 → 注册 → PDF 下载并打开。
+
+- 注册链路：设备游客态升级为 `USER`，后台「C 端用户」可查到；
+- PDF 书籍（26 本，`chapterCount=0`）详情页按钮改为「下载阅读」，直接下载后调用系统阅读器打开；
+- 下载改为应用内 OkHttp 实现：系统 `DownloadManager` 在 http 明文下会静默失败（目录建成、文件为 0 字节）。
+
+## 后续
+
+- 书籍封面为空（导入书籍 `cover_url` 为 null），需要后端补封面或 App 用首字母兜底；
+- 部分 EPUB 章节标题解析为「未知」，属后端解析器问题；
+- 可选：引入 Room 做书架与进度本地缓存，弱网下先读缓存再同步。
 
 ## 文档
 
@@ -33,29 +88,8 @@ Kotlin 1.9 / minSdk 26 / targetSdk 34 / MVVM + View 体系 / Hilt / Room / Retro
 | [docs/读书网P0安卓端技术方案.md](docs/读书网P0安卓端技术方案.md) | 渲染方案、模块能力、离线策略 |
 | [docs/工程结构与模块设计.md](docs/工程结构与模块设计.md) | Gradle 模块、包结构逐文件、JS 桥协议、锚点算法、Room 表 |
 
-接口口径以 `../reading-platform-server/docs/API接口契约.md` 为准。
-
-## 模块
-
-```
-app               壳工程与装配
-core-common       常量、会话、设置、埋点、路由契约
-core-network      Retrofit 与 DTO
-core-database     Room
-core-ui           通用视图
-feature-home      书城 / 详情 / 试读
-feature-shelf     书架 / 下载管理
-feature-reader    阅读器（WebView、批注、进度）
-feature-note      笔记
-feature-mine      我的 / 注册 / 设置
-```
-
-## 构建
-
-```bash
-./gradlew :app:assembleDebug
-./gradlew :app:assembleRelease   # 需 local.properties 配置签名
-```
+接口口径以 `../reading-platform-server/docs/API接口契约.md` 为准。实际实现与早期契约有差异：
+`GET /api/app/books/{id}/chapters` 直接返回数组；`GET /api/app/books/{id}/download` 返回 `{bookId,fileName,format,size,url,expireSeconds}`；详情无 `inShelf` 字段。
 
 ## 关联项目
 

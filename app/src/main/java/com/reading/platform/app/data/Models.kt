@@ -1,0 +1,135 @@
+package com.reading.platform.app.data
+
+/** 统一响应外壳 {code, message, data, traceId} */
+data class Envelope<T>(
+    val code: Int = -1,
+    val message: String? = null,
+    val data: T? = null,
+    val traceId: String? = null
+)
+
+data class PageData<T>(
+    val list: List<T> = emptyList(),
+    val total: Long = 0,
+    val page: Long = 1,
+    val size: Long = 20,
+    val hasMore: Boolean = false
+)
+
+data class AuthData(
+    val token: String = "",
+    val expiresIn: Long = 0,
+    val userId: String? = null,
+    val userType: String? = null,
+    val nickname: String? = null
+)
+
+data class BookItem(
+    val id: String = "",
+    val title: String = "",
+    val author: String = "",
+    val coverUrl: String? = null,
+    val categoryId: String? = null,
+    val categoryName: String? = null,
+    val format: String? = null,
+    val wordCount: Int? = null,
+    val chapterCount: Int = 0,
+    val readCount: Int? = null
+)
+
+data class CategoryNode(
+    val id: String = "",
+    val name: String = "",
+    val parentId: String = "0",
+    val children: List<CategoryNode> = emptyList()
+)
+
+data class BookDetail(
+    val id: String = "",
+    val title: String = "",
+    val author: String = "",
+    val coverUrl: String? = null,
+    val categoryName: String? = null,
+    val summary: String? = null,
+    val publisher: String? = null,
+    val copyrightSource: String? = null,
+    val format: String? = null,
+    val fileSize: Long? = null,
+    val wordCount: Int? = null,
+    val chapterCount: Int = 0,
+    val trialChapters: Int = 0,
+    val readCount: Int? = null,
+    val updatedAt: String? = null
+)
+
+data class Chapter(
+    val chapterNo: Int = 0,
+    val title: String = "",
+    val charCount: Int? = null,
+    val locked: Boolean = false
+)
+
+data class ChapterContent(
+    val bookId: String = "",
+    val chapterNo: Int = 0,
+    val title: String = "",
+    val contentUrl: String? = null,
+    val expireSeconds: Long = 0,
+    val charCount: Int? = null,
+    val locked: Boolean = false
+)
+
+data class ShelfItem(
+    val shelfId: String = "",
+    val bookId: String = "",
+    val title: String = "",
+    val author: String = "",
+    val coverUrl: String? = null,
+    val format: String? = null,
+    val chapterCount: Int = 0,
+    val lastChapterNo: Int? = null,
+    val lastPosition: String? = null,
+    val progressPct: String? = null,
+    val lastReadAt: String? = null,
+    val addedAt: String? = null
+)
+
+data class ProgressData(
+    val bookId: String? = null,
+    val chapterNo: Int? = null,
+    val position: String? = null,
+    val progressPct: String? = null,
+    val lastReadAt: String? = null
+)
+
+data class BookmarkItem(
+    val id: String = "",
+    val bookId: String = "",
+    val bookTitle: String? = null,
+    val chapterNo: Int = 0,
+    val position: String? = null,
+    val title: String? = null,
+    val createdAt: String? = null
+)
+
+data class NoteItem(
+    val id: String = "",
+    val bookId: String = "",
+    val bookTitle: String? = null,
+    val chapterNo: Int = 0,
+    val anchor: String? = null,
+    val highlightText: String? = null,
+    val comment: String? = null,
+    val color: String? = null,
+    val createdAt: String? = null,
+    val updatedAt: String? = null
+)
+
+data class DownloadInfo(
+    val bookId: String = "",
+    val fileName: String? = null,
+    val format: String? = null,
+    val size: Long = 0,
+    val url: String? = null,
+    val expireSeconds: Long = 0
+)

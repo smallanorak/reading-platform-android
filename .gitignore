@@ -15,3 +15,7 @@ captures/
 *.keystore
 
 .DS_Store
+# 日志与发布产物
+build-debug*.log
+dist/
+

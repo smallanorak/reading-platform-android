@@ -7,5 +7,8 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         Session.init(this)
+        if (BuildConfig.DEBUG) {
+            android.webkit.WebView.setWebContentsDebuggingEnabled(true)
+        }
     }
 }

@@ -127,6 +127,43 @@ object ReaderSettingsDialog {
             })
         })
 
+        // ---- 边距 / 段间距 ----
+        root.addView(label("左右边距"))
+        root.addView(segmentRow(activity, ::dp, listOf("紧凑", "标准", "宽松"), Session.marginLevel()) { level ->
+            Session.setMarginLevel(level)
+            onChange()
+        })
+
+        root.addView(label("段间距"))
+        root.addView(segmentRow(activity, ::dp, listOf("紧凑", "标准", "宽松"), Session.paragraphLevel()) { level ->
+            Session.setParagraphLevel(level)
+            onChange()
+        })
+
+        // ---- 亮度 ----
+        val brightnessLabel = label(
+            "阅读亮度：" + if (Session.brightness() < 0f) "跟随系统" else "${(Session.brightness() * 100).toInt()}%"
+        )
+        root.addView(brightnessLabel)
+        root.addView(SeekBar(activity).apply {
+            max = 8
+            val saved = Session.brightness()
+            progress = if (saved < 0f) 0 else ((saved * 8).toInt()).coerceIn(1, 8)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, value: Int, fromUser: Boolean) {
+                    if (!fromUser) return
+                    val v = if (value == 0) -1f else (0.2f + (value - 1) * 0.1f).coerceAtMost(1f)
+                    Session.setBrightness(v)
+                    brightnessLabel.text = "阅读亮度：" + if (v < 0f) "跟随系统" else "${(v * 100).toInt()}%"
+                    onChange()
+                }
+
+                override fun onStartTrackingTouch(sb: SeekBar?) {}
+
+                override fun onStopTrackingTouch(sb: SeekBar?) {}
+            })
+        })
+
         // ---- 字体 / 缩进 ----
         root.addView(MaterialSwitch(activity).apply {
             text = "宋体正文（默认系统黑体）"
@@ -178,5 +215,45 @@ object ReaderSettingsDialog {
             }
         }
         applyDialogTheme(theme)
+    }
+
+    /** 三档选择器：紧凑 / 标准 / 宽松，选中的一档高亮 */
+    private fun segmentRow(
+        activity: Activity,
+        dp: (Int) -> Int,
+        labels: List<String>,
+        selected: Int,
+        onPick: (Int) -> Unit
+    ): LinearLayout {
+        val row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+        val cells = mutableListOf<TextView>()
+        fun refresh(index: Int) {
+            cells.forEachIndexed { i, tv ->
+                val active = i == index
+                tv.background = GradientDrawable().apply {
+                    setColor(if (active) 0xFFE8F0FE.toInt() else 0x00000000)
+                    cornerRadius = dp(8).toFloat()
+                    setStroke(dp(1), if (active) 0xFF2A6DF4.toInt() else 0xFFDDDDDD.toInt())
+                }
+                tv.setTextColor(if (active) 0xFF2A6DF4.toInt() else 0xFF606266.toInt())
+            }
+        }
+        labels.forEachIndexed { index, text ->
+            val tv = TextView(activity).apply {
+                this.text = text
+                textSize = 13f
+                gravity = Gravity.CENTER
+                setPadding(dp(6), dp(8), dp(6), dp(8))
+                layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(8) }
+                setOnClickListener {
+                    refresh(index)
+                    onPick(index)
+                }
+            }
+            cells.add(tv)
+            row.addView(tv)
+        }
+        refresh(selected)
+        return row
     }
 }

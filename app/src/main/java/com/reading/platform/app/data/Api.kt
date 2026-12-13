@@ -88,6 +88,30 @@ object Api {
         AuthData::class.java
     )
 
+    /** 手机号 + 密码注册，成功后立刻拿到 token */
+    suspend fun registerByPhone(phone: String, password: String, nickname: String?): AuthData? = call(
+        "POST", "/app/auth/register-phone",
+        buildMap {
+            put("phone", phone)
+            put("password", password)
+            put("deviceId", Session.deviceId())
+            if (!nickname.isNullOrBlank()) put("nickname", nickname)
+        },
+        AuthData::class.java
+    )
+
+    /** 手机号 + 密码登录 */
+    suspend fun loginByPhone(phone: String, password: String): AuthData? = call(
+        "POST", "/app/auth/login",
+        mapOf("phone" to phone, "password" to password, "deviceId" to Session.deviceId()),
+        AuthData::class.java
+    )
+
+    /** 修改密码 */
+    suspend fun changePassword(oldPassword: String, newPassword: String) {
+        postVoid("/app/auth/password", mapOf("oldPassword" to oldPassword, "newPassword" to newPassword))
+    }
+
     // ---------- 书城 ----------
 
     suspend fun books(keyword: String?, categoryId: String?, page: Int, size: Int = 20): PageData<BookItem>? {

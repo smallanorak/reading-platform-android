@@ -13,6 +13,10 @@ import com.reading.platform.app.data.ApiException
 import com.reading.platform.app.data.Chapter
 import com.reading.platform.app.data.Session
 import com.reading.platform.app.databinding.ActivityReaderBinding
+import com.reading.platform.app.reader.ReaderSettingsDialog
+import com.reading.platform.app.reader.ReaderStyle
+import com.reading.platform.app.reader.ReaderTheme
+import com.reading.platform.app.reader.ReaderTypography
 import kotlinx.coroutines.launch
 import org.json.JSONTokener
 
@@ -32,9 +36,6 @@ class ReaderActivity : AppCompatActivity() {
     private var chapterNo = 1
     private var totalChapters = 0
     private var chapters: List<Chapter> = emptyList()
-    private var night = false
-    private var fontSize = 18
-    private var lineHeight = 1.8f
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,10 +48,8 @@ class ReaderActivity : AppCompatActivity() {
         chapterNo = intent.getIntExtra(EXTRA_CHAPTER_NO, 1).coerceAtLeast(1)
         totalChapters = intent.getIntExtra(EXTRA_CHAPTER_COUNT, 0)
         parseDeepLink(intent)
-        night = Session.nightMode()
-        fontSize = Session.fontSize()
-        lineHeight = Session.lineHeight()
-        binding.root.setBackgroundColor(if (night) 0xFF121212.toInt() else 0xFFFAF7F0.toInt())
+        val theme = ReaderTheme.of(Session.theme())
+        binding.root.setBackgroundColor(theme.bg)
 
         binding.tvChapterTitle.text = bookTitle
         binding.btnBack.setOnClickListener { finish() }
@@ -71,7 +70,7 @@ class ReaderActivity : AppCompatActivity() {
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             binding.webView.settings.isAlgorithmicDarkeningAllowed = false
         }
-        binding.webView.setBackgroundColor(if (night) 0xFF121212.toInt() else 0xFFFAF7F0.toInt())
+        binding.webView.setBackgroundColor(theme.bg)
         binding.webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 applyStyle()
@@ -149,7 +148,7 @@ class ReaderActivity : AppCompatActivity() {
             } catch (e: ApiException) {
                 when (e.code) {
                     40103 -> promptRegister(this@ReaderActivity, lifecycleScope) { loadChapter(no) }
-                    40401 -> toast("本书暂无可在线阅读的章节，可回详情页下载后阅读")
+                    40401 -> offerDownload(e.message)
                     else -> toast(e.message)
                 }
             } catch (e: Exception) {
@@ -158,57 +157,46 @@ class ReaderActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * 这本书没有可分章的正文（PDF / 本地书）：引导去详情页下载后用内置阅读器打开。
+     */
+    private fun offerDownload(message: String?) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("这本书需要下载后阅读")
+            .setMessage(message ?: "PDF、TXT、MOBI 这类整本文件不支持在线分章阅读，下载到本机后即可在 App 内阅读。")
+            .setNegativeButton("取消", null)
+            .setPositiveButton("去下载") { _, _ ->
+                startActivity(android.content.Intent(this, BookDetailActivity::class.java).apply {
+                    putExtra(BookDetailActivity.EXTRA_ID, bookId)
+                    putExtra(BookDetailActivity.EXTRA_TITLE, bookTitle)
+                })
+                finish()
+            }
+            .show()
+    }
+
     private fun updateProgressLabel() {
         val total = if (totalChapters > 0) totalChapters else chapters.size
         binding.tvProgress.text = if (total > 0) "$chapterNo / $total" else "第 $chapterNo 章"
     }
 
     private fun applyStyle() {
-        // 夜间用 #C9C9C9 降低纯白刺眼，日间正文提深提高对比度
-        val fg = if (night) "#C9C9C9" else "#1F2328"
-        val bg = if (night) "#121212" else "#FAF7F0"
-        val serif = Session.serifFont()
-        // 中文长文：首行缩进 2em、两端对齐、行高可调、字距微调
-        val fontFamily = if (serif) "\"Songti SC\",\"Noto Serif CJK SC\",serif" else "system-ui,sans-serif"
-        val css = "html{background:$bg !important;color-scheme:light;}" +
-            "body{font-family:$fontFamily !important;" +
-            "font-size:${fontSize}px !important;line-height:${lineHeight} !important;" +
-            "letter-spacing:0.02em !important;text-align:justify !important;" +
-            "color:$fg !important;background:$bg !important;padding:16px 18px 32px !important;" +
-            "word-wrap:break-word;}" +
-            "p,div,span,td{color:$fg !important;}" +
-            "p{text-indent:2em !important;margin:0 0 0.9em !important;}" +
-            "img{max-width:100% !important;height:auto !important;}" +
-            "a{color:#1E5AA8 !important;}" +
-            "h1,h2,h3{font-size:${fontSize + 4}px !important;line-height:1.5 !important;" +
-            "margin:1em 0 0.6em !important;color:$fg !important;text-indent:0 !important;}"
-        val js = "(function(){var s=document.getElementById('reading-style');" +
-            "if(!s){s=document.createElement('style');s.id='reading-style';document.head.appendChild(s);}" +
-            "s.innerHTML=${org.json.JSONObject.quote(css)};document.body.style.background='$bg';" +
-            // 折叠 docx 导入产生的空段落（只含 &nbsp;），避免正文出现大片空白
-            "var ns=document.querySelectorAll('p,div');" +
-            "for(var i=0;i<ns.length;i++){var n=ns[i];" +
-            "if(!n.querySelector('img')&&!n.children.length&&" +
-            "n.textContent.replace(/[\\u00a0\\s]/g,'')===''){n.style.display='none';}}})()"
-        binding.webView.evaluateJavascript(js, null)
-        val bgColor = if (night) 0xFF121212.toInt() else 0xFFFAF7F0.toInt()
-        binding.webView.setBackgroundColor(bgColor)
-        binding.root.setBackgroundColor(bgColor)
-        // 夜间模式下顶底栏跟随变暗，避免白条刺眼
-        val barBg = if (night) 0xFF1A1A1A.toInt() else 0xFFFFFFFF.toInt()
-        val iconTint = if (night) 0xFFC9C9C9.toInt() else 0xFF1F2328.toInt()
-        binding.topBar.setBackgroundColor(barBg)
-        binding.bottomBar.setBackgroundColor(barBg)
+        // 排版参数统一来自 ReaderTypography，跟本地阅读器保持完全一致的观感
+        val t = ReaderTypography.fromSession()
+        binding.webView.evaluateJavascript(ReaderStyle.applyJs(t), null)
+        binding.webView.setBackgroundColor(t.theme.bg)
+        binding.root.setBackgroundColor(t.theme.bg)
+        binding.topBar.setBackgroundColor(t.theme.barBg)
+        binding.bottomBar.setBackgroundColor(t.theme.barBg)
         listOf(binding.btnBack, binding.btnToc, binding.btnBookmark, binding.btnNote, binding.btnSettings)
-            .forEach { it.setColorFilter(iconTint) }
-        binding.tvChapterTitle.setTextColor(if (night) 0xFFB4B4B4.toInt() else 0xFF5C6370.toInt())
-        val linkColor = if (night) 0xFF7FA9E0.toInt() else 0xFF1E5AA8.toInt()
-        binding.btnPrev.setTextColor(linkColor)
-        binding.btnNext.setTextColor(linkColor)
-        binding.tvProgress.setTextColor(if (night) 0xFF8C929C.toInt() else 0xFF8C929C.toInt())
-        window.statusBarColor = if (night) 0xFF1A1A1A.toInt() else 0xFFFFFFFF.toInt()
+            .forEach { it.setColorFilter(t.theme.iconTint) }
+        binding.tvChapterTitle.setTextColor(t.theme.fgSecondary)
+        binding.btnPrev.setTextColor(t.theme.link)
+        binding.btnNext.setTextColor(t.theme.link)
+        binding.tvProgress.setTextColor(t.theme.fgSecondary)
+        window.statusBarColor = t.theme.barBg
         androidx.core.view.WindowCompat.getInsetsController(window, binding.root)
-            .isAppearanceLightStatusBars = !night
+            .isAppearanceLightStatusBars = !t.theme.isNight
     }
 
     private fun saveProgress() {
@@ -339,78 +327,7 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     private fun showSettings() {
-        val context = this
-        val layout = android.widget.LinearLayout(context).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(56, 32, 56, 8)
-        }
-        val label = android.widget.TextView(context).apply {
-            text = "正文字号：${fontSize}sp"
-            textSize = 14f
-        }
-        val seek = android.widget.SeekBar(context).apply {
-            max = 16
-            progress = fontSize - 12
-            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(sb: android.widget.SeekBar?, value: Int, fromUser: Boolean) {
-                    fontSize = 12 + value
-                    label.text = "正文字号：${fontSize}sp"
-                }
-
-                override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}
-                override fun onStopTrackingTouch(sb: android.widget.SeekBar?) {}
-            })
-        }
-        val nightSwitch = com.google.android.material.materialswitch.MaterialSwitch(context).apply {
-            text = "夜间模式"
-            isChecked = night
-        }
-        val lineLabel = android.widget.TextView(context).apply {
-            // 注意：TextView 自带 lineHeight(Int) 属性，这里必须显式取外层字段
-            text = "行距：${String.format("%.1f", this@ReaderActivity.lineHeight)} 倍"
-            textSize = 14f
-            setPadding(0, 24, 0, 0)
-        }
-        val lineSeek = android.widget.SeekBar(context).apply {
-            max = 8
-            progress = ((lineHeight - 1.4f) / 0.1f).toInt().coerceIn(0, 8)
-            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(sb: android.widget.SeekBar?, value: Int, fromUser: Boolean) {
-                    lineHeight = 1.4f + value * 0.1f
-                    lineLabel.text = "行距：${String.format("%.1f", lineHeight)} 倍"
-                }
-
-                override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}
-                override fun onStopTrackingTouch(sb: android.widget.SeekBar?) {}
-            })
-        }
-        val serifSwitch = com.google.android.material.materialswitch.MaterialSwitch(context).apply {
-            text = "宋体正文（默认系统黑体）"
-            textSize = 14f
-            isChecked = Session.serifFont()
-            setPadding(0, 16, 0, 0)
-        }
-        layout.addView(label)
-        layout.addView(seek)
-        layout.addView(lineLabel)
-        layout.addView(lineSeek)
-        layout.addView(serifSwitch)
-        layout.addView(nightSwitch)
-
-        MaterialAlertDialogBuilder(context)
-            .setTitle("阅读设置")
-            .setView(androidx.core.widget.NestedScrollView(context).apply { addView(layout) })
-            .setNegativeButton("取消", null)
-            .setPositiveButton("应用") { _, _ ->
-                night = nightSwitch.isChecked
-                val serif = serifSwitch.isChecked
-                Session.setFontSize(fontSize)
-                Session.setNightMode(night)
-                Session.setLineHeight(lineHeight)
-                Session.setSerifFont(serif)
-                applyStyle()
-            }
-            .show()
+        ReaderSettingsDialog.show(this) { applyStyle() }
     }
 
     override fun onStop() {

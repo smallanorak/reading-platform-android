@@ -63,6 +63,14 @@ class ShelfFragment : Fragment() {
     }
 
     private fun openReader(item: ShelfItem) {
+        // 没有服务端章节的书（PDF/本地 TXT/MOBI）在线阅读器打不开，转到详情页走「下载并阅读」
+        if (item.chapterCount <= 0) {
+            startActivity(Intent(requireContext(), BookDetailActivity::class.java).apply {
+                putExtra(BookDetailActivity.EXTRA_ID, item.bookId)
+                putExtra(BookDetailActivity.EXTRA_TITLE, item.title)
+            })
+            return
+        }
         startActivity(Intent(requireContext(), ReaderActivity::class.java).apply {
             putExtra(ReaderActivity.EXTRA_BOOK_ID, item.bookId)
             putExtra(ReaderActivity.EXTRA_BOOK_TITLE, item.title)

@@ -10,6 +10,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.chip.Chip
+import com.reading.platform.app.R
 import com.reading.platform.app.data.Api
 import com.reading.platform.app.data.BookItem
 import com.reading.platform.app.data.CategoryNode
@@ -74,13 +75,27 @@ class StoreFragment : Fragment() {
     }
 
     private fun addChip(label: String, id: String?) {
-        val chip = Chip(requireContext())
-        chip.text = label
-        chip.isCheckable = true
-        chip.isChecked = id == categoryId
-        chip.setOnClickListener {
-            categoryId = id
-            load(reset = true)
+        val ctx = requireContext()
+        val chip = Chip(ctx).apply {
+            text = label
+            isCheckable = true
+            isChecked = id == categoryId
+            // 覆盖 Material 默认紫色胶囊：未选=白底细边，选中=浅蓝底深蓝字
+            setTextColor(androidx.core.content.ContextCompat.getColorStateList(ctx, R.color.chip_text))
+            chipBackgroundColor =
+                androidx.core.content.ContextCompat.getColorStateList(ctx, R.color.chip_bg)
+            chipStrokeColor =
+                androidx.core.content.ContextCompat.getColorStateList(ctx, R.color.chip_stroke)
+            chipStrokeWidth = resources.displayMetrics.density
+            chipMinHeight = 30 * resources.displayMetrics.density
+            chipCornerRadius = 15 * resources.displayMetrics.density
+            textSize = 13f
+            isChipIconVisible = false
+            setEnsureMinTouchTargetSize(false)
+            setOnClickListener {
+                categoryId = id
+                load(reset = true)
+            }
         }
         binding.chipGroup.addView(chip)
     }

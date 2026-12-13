@@ -5,8 +5,11 @@
     android:layout_height="wrap_content"
     android:layout_marginBottom="12dp"
     android:foreground="?attr/selectableItemBackground"
+    app:cardBackgroundColor="@color/surface"
     app:cardCornerRadius="12dp"
-    app:cardElevation="1dp">
+    app:cardElevation="0dp"
+    app:strokeColor="@color/card_stroke"
+    app:strokeWidth="1dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -14,14 +17,30 @@
         android:orientation="horizontal"
         android:padding="12dp">
 
-        <ImageView
-            android:id="@+id/ivCover"
+        <FrameLayout
+            android:id="@+id/coverBox"
             android:layout_width="62dp"
             android:layout_height="86dp"
-            android:background="@color/page_bg"
-            android:contentDescription="封面"
-            android:scaleType="centerCrop"
-            android:src="@drawable/ic_cover_placeholder" />
+            android:background="@drawable/bg_cover">
+
+            <ImageView
+                android:id="@+id/ivCover"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="封面"
+                android:scaleType="centerCrop" />
+
+            <TextView
+                android:id="@+id/tvInitial"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:alpha="0.92"
+                android:textColor="@color/white"
+                android:textSize="22sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+        </FrameLayout>
 
         <LinearLayout
             android:layout_width="0dp"
@@ -32,21 +51,21 @@
 
             <TextView
                 android:id="@+id/tvTitle"
+                style="@style/Text.Reading.CardTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:textColor="@color/text_primary"
-                android:textSize="15sp"
-                android:textStyle="bold" />
+                android:textSize="16sp" />
 
             <TextView
                 android:id="@+id/tvAuthor"
+                style="@style/Text.Reading.Meta"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
-                android:textColor="@color/text_secondary"
-                android:textSize="12sp" />
+                android:layout_marginTop="4dp"
+                android:ellipsize="end"
+                android:maxLines="1" />
 
             <TextView
                 android:id="@+id/tvProgress"
@@ -57,13 +76,19 @@
                 android:textSize="12sp" />
         </LinearLayout>
 
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnContinue"
+            style="@style/Widget.Material3.Button.TonalButton"
             android:layout_width="wrap_content"
-            android:layout_height="40dp"
+            android:layout_height="38dp"
             android:layout_gravity="center_vertical"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
             android:text="继续读"
-            android:textSize="12sp"
-            style="@style/Widget.Material3.Button.TonalButton" />
+            android:textSize="13sp"
+            app:cornerRadius="19dp" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

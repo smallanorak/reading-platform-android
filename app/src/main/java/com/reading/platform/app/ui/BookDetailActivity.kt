@@ -57,17 +57,25 @@ class BookDetailActivity : AppCompatActivity() {
                 binding.tvAuthor.text = listOfNotNull(data.author, data.publisher).joinToString(" · ")
                 binding.tvMeta.text = buildString {
                     append(data.categoryName ?: "未分类")
-                    append(" · ")
-                    append(data.chapterCount)
-                    append(" 章")
-                    data.wordCount?.let { append(" · ${it / 10000} 万字") }
+                    if (data.chapterCount > 0) append(" · ${data.chapterCount} 章")
+                    data.wordCount?.takeIf { it > 0 }?.let { append(" · ${it / 10000} 万字") }
                     data.format?.let { append(" · $it") }
                     data.trialChapters.takeIf { it > 0 }?.let { append(" · 试读 $it 章") }
                 }
                 binding.tvSummary.text = data.summary?.takeIf { it.isNotBlank() } ?: "暂无简介"
-                binding.ivCover.load(Api.absolute(data.coverUrl)) {
-                    placeholder(R.drawable.ic_cover_placeholder)
-                    error(R.drawable.ic_cover_placeholder)
+                val cover = Api.absolute(data.coverUrl)
+                if (cover.isNullOrBlank()) {
+                    binding.tvInitial.text = data.title?.take(1).orEmpty()
+                    binding.tvInitial.visibility = android.view.View.VISIBLE
+                    binding.ivCover.background = coverPlaceholder(
+                        data.title.orEmpty(), resources.displayMetrics.density
+                    )
+                } else {
+                    binding.tvInitial.visibility = android.view.View.GONE
+                    binding.ivCover.load(cover) {
+                        placeholder(R.drawable.ic_cover_placeholder)
+                        error(R.drawable.ic_cover_placeholder)
+                    }
                 }
                 if (!Session.isGuest()) {
                     val shelf = runCatching { Api.shelf() }.getOrNull().orEmpty()
@@ -103,10 +111,13 @@ class BookDetailActivity : AppCompatActivity() {
                 }
                 chapters.take(20).forEach { chapter ->
                     val row = TextView(this@BookDetailActivity).apply {
-                        text = chapter.title
-                        textSize = 14f
+                        text = chapter.title.takeIf { it.isNotBlank() && !it.equals("Unknown", true) }
+                            ?: "第 ${chapter.chapterNo} 章"
+                        textSize = 15f
                         setPadding(0, 26, 0, 26)
                         gravity = Gravity.START
+                        isFocusable = false
+                        isFocusableInTouchMode = false
                         setTextColor(getColor(if (chapter.locked) R.color.text_secondary else R.color.text_primary))
                         val typed = android.util.TypedValue()
                         theme.resolveAttribute(android.R.attr.selectableItemBackground, typed, true)

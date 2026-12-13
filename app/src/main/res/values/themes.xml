@@ -1,18 +1,111 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Reading" parent="Theme.Material3.DayNight.NoActionBar">
+    <!--
+      统一覆写 Material3 语义色，避免默认紫色（secondaryContainer = #E8DEF8）混进标签、卡片和底部导航。
+      品牌蓝只用于主按钮、选中态、链接。
+    -->
+    <style name="Theme.Reading" parent="Theme.Material3.Light.NoActionBar">
         <item name="colorPrimary">@color/brand</item>
         <item name="colorOnPrimary">@color/white</item>
-        <item name="colorPrimaryContainer">#D6E3F8</item>
+        <item name="colorPrimaryContainer">@color/brand_light</item>
         <item name="colorOnPrimaryContainer">@color/brand_dark</item>
-        <item name="android:statusBarColor">@color/brand</item>
-        <item name="android:windowLightStatusBar">false</item>
+
+        <item name="colorSecondary">@color/brand</item>
+        <item name="colorOnSecondary">@color/white</item>
+        <item name="colorSecondaryContainer">@color/brand_light</item>
+        <item name="colorOnSecondaryContainer">@color/brand_dark</item>
+
+        <item name="colorTertiary">@color/brand</item>
+        <item name="colorOnTertiary">@color/white</item>
+        <item name="colorTertiaryContainer">@color/brand_light</item>
+        <item name="colorOnTertiaryContainer">@color/brand_dark</item>
+
+        <item name="colorSurface">@color/surface</item>
+        <item name="colorOnSurface">@color/text_primary</item>
+        <item name="colorSurfaceVariant">@color/page_bg</item>
+        <item name="colorOnSurfaceVariant">@color/text_secondary</item>
+        <item name="colorSurfaceContainerLow">@color/surface</item>
+        <item name="colorSurfaceContainer">@color/page_bg</item>
+        <item name="colorSurfaceContainerHigh">#F2F2F0</item>
+        <item name="colorOutline">#D9D9D6</item>
+        <item name="colorOutlineVariant">@color/divider</item>
+        <item name="colorError">#C0392B</item>
+
+        <item name="android:statusBarColor">@color/surface</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">@color/surface</item>
+        <item name="android:windowLightNavigationBar">true</item>
         <item name="android:windowBackground">@color/page_bg</item>
     </style>
 
+    <!-- 阅读页保留深色顶栏，状态栏跟随顶栏 -->
+    <style name="Theme.Reading.Reader" parent="Theme.Reading">
+        <item name="android:statusBarColor">@color/brand</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
     <style name="Widget.Reading.Toolbar" parent="Widget.Material3.Toolbar">
-        <item name="android:background">@color/brand</item>
-        <item name="titleTextColor">@color/white</item>
-        <item name="subtitleTextColor">#DCE6F7</item>
+        <item name="android:background">@color/surface</item>
+        <item name="titleTextColor">@color/text_primary</item>
+        <item name="subtitleTextColor">@color/text_secondary</item>
+    </style>
+
+    <!-- 字阶：书城/详情/书架统一使用，避免 11/13/14/15 混排 -->
+    <style name="Text.Reading.Display" parent="TextAppearance.Material3.HeadlineSmall">
+        <item name="android:textSize">22sp</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Text.Reading.Section" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textSize">18sp</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Text.Reading.CardTitle" parent="TextAppearance.Material3.BodyLarge">
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:lineSpacingExtra">2dp</item>
+    </style>
+
+    <style name="Text.Reading.Body" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:lineSpacingExtra">6dp</item>
+    </style>
+
+    <style name="Text.Reading.Meta" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">@color/text_tertiary</item>
+    </style>
+
+    <style name="Widget.Reading.Chip" parent="Widget.Material3.Chip.Filter">
+        <item name="android:textSize">13sp</item>
+        <item name="chipMinHeight">30dp</item>
+        <item name="chipStrokeWidth">1dp</item>
+        <item name="chipStrokeColor">@color/chip_stroke</item>
+        <item name="chipBackgroundColor">@color/chip_bg</item>
+        <item name="android:textColor">@color/chip_text</item>
+        <item name="checkedIconVisible">false</item>
+    </style>
+
+    <style name="Text.Reading.NavActive" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Text.Reading.NavInactive" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:textSize">12sp</item>
+    </style>
+
+    <style name="Widget.Reading.NavIndicator" parent="">
+        <item name="android:color">@color/brand_light</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.Reading.NavPill</item>
+    </style>
+
+    <style name="ShapeAppearance.Reading.NavPill" parent="ShapeAppearance.Material3.Corner.Full">
+        <item name="cornerSize">14dp</item>
     </style>
 </resources>

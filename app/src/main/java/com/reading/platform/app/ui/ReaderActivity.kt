@@ -34,6 +34,7 @@ class ReaderActivity : AppCompatActivity() {
     private var chapters: List<Chapter> = emptyList()
     private var night = false
     private var fontSize = 18
+    private var lineHeight = 1.8f
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,6 +49,8 @@ class ReaderActivity : AppCompatActivity() {
         parseDeepLink(intent)
         night = Session.nightMode()
         fontSize = Session.fontSize()
+        lineHeight = Session.lineHeight()
+        binding.root.setBackgroundColor(if (night) 0xFF121212.toInt() else 0xFFFAF7F0.toInt())
 
         binding.tvChapterTitle.text = bookTitle
         binding.btnBack.setOnClickListener { finish() }
@@ -63,6 +66,10 @@ class ReaderActivity : AppCompatActivity() {
             domStorageEnabled = true
             loadWithOverviewMode = true
             useWideViewPort = true
+        }
+        // 关闭 WebView 强制暗色反色，否则米黄底会被反成黑底白字（布局里另有 forceDarkAllowed=false）
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            binding.webView.settings.isAlgorithmicDarkeningAllowed = false
         }
         binding.webView.setBackgroundColor(if (night) 0xFF121212.toInt() else 0xFFFAF7F0.toInt())
         binding.webView.webViewClient = object : WebViewClient() {
@@ -126,7 +133,9 @@ class ReaderActivity : AppCompatActivity() {
                     return@launch
                 }
                 chapterNo = no
-                binding.tvChapterTitle.text = content.title.ifBlank { bookTitle }
+                binding.tvChapterTitle.text =
+                    content.title.takeIf { it.isNotBlank() && !it.equals("Unknown", true) }
+                        ?: bookTitle
                 val url = Api.absolute(content.contentUrl)
                 if (url == null) {
                     toast("章节地址无效")
@@ -155,18 +164,51 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     private fun applyStyle() {
-        val fg = if (night) "#D8D8D8" else "#2B2B2B"
+        // 夜间用 #C9C9C9 降低纯白刺眼，日间正文提深提高对比度
+        val fg = if (night) "#C9C9C9" else "#1F2328"
         val bg = if (night) "#121212" else "#FAF7F0"
-        val css = "body{font-size:${fontSize}px !important;line-height:1.8 !important;" +
-            "color:$fg !important;background:$bg !important;padding:12px 6px !important;" +
-            "word-wrap:break-word;}img{max-width:100% !important;height:auto !important;}" +
-            "a{color:#4A90D9 !important;} p{color:$fg !important;}"
+        val serif = Session.serifFont()
+        // 中文长文：首行缩进 2em、两端对齐、行高可调、字距微调
+        val fontFamily = if (serif) "\"Songti SC\",\"Noto Serif CJK SC\",serif" else "system-ui,sans-serif"
+        val css = "html{background:$bg !important;color-scheme:light;}" +
+            "body{font-family:$fontFamily !important;" +
+            "font-size:${fontSize}px !important;line-height:${lineHeight} !important;" +
+            "letter-spacing:0.02em !important;text-align:justify !important;" +
+            "color:$fg !important;background:$bg !important;padding:16px 18px 32px !important;" +
+            "word-wrap:break-word;}" +
+            "p,div,span,td{color:$fg !important;}" +
+            "p{text-indent:2em !important;margin:0 0 0.9em !important;}" +
+            "img{max-width:100% !important;height:auto !important;}" +
+            "a{color:#1E5AA8 !important;}" +
+            "h1,h2,h3{font-size:${fontSize + 4}px !important;line-height:1.5 !important;" +
+            "margin:1em 0 0.6em !important;color:$fg !important;text-indent:0 !important;}"
         val js = "(function(){var s=document.getElementById('reading-style');" +
             "if(!s){s=document.createElement('style');s.id='reading-style';document.head.appendChild(s);}" +
-            "s.innerHTML=${org.json.JSONObject.quote(css)};document.body.style.background='$bg';})()"
+            "s.innerHTML=${org.json.JSONObject.quote(css)};document.body.style.background='$bg';" +
+            // 折叠 docx 导入产生的空段落（只含 &nbsp;），避免正文出现大片空白
+            "var ns=document.querySelectorAll('p,div');" +
+            "for(var i=0;i<ns.length;i++){var n=ns[i];" +
+            "if(!n.querySelector('img')&&!n.children.length&&" +
+            "n.textContent.replace(/[\\u00a0\\s]/g,'')===''){n.style.display='none';}}})()"
         binding.webView.evaluateJavascript(js, null)
-        binding.webView.setBackgroundColor(if (night) 0xFF121212.toInt() else 0xFFFAF7F0.toInt())
-        binding.root.setBackgroundColor(if (night) 0xFF121212.toInt() else 0xFFFAF7F0.toInt())
+        val bgColor = if (night) 0xFF121212.toInt() else 0xFFFAF7F0.toInt()
+        binding.webView.setBackgroundColor(bgColor)
+        binding.root.setBackgroundColor(bgColor)
+        // 夜间模式下顶底栏跟随变暗，避免白条刺眼
+        val barBg = if (night) 0xFF1A1A1A.toInt() else 0xFFFFFFFF.toInt()
+        val iconTint = if (night) 0xFFC9C9C9.toInt() else 0xFF1F2328.toInt()
+        binding.topBar.setBackgroundColor(barBg)
+        binding.bottomBar.setBackgroundColor(barBg)
+        listOf(binding.btnBack, binding.btnToc, binding.btnBookmark, binding.btnNote, binding.btnSettings)
+            .forEach { it.setColorFilter(iconTint) }
+        binding.tvChapterTitle.setTextColor(if (night) 0xFFB4B4B4.toInt() else 0xFF5C6370.toInt())
+        val linkColor = if (night) 0xFF7FA9E0.toInt() else 0xFF1E5AA8.toInt()
+        binding.btnPrev.setTextColor(linkColor)
+        binding.btnNext.setTextColor(linkColor)
+        binding.tvProgress.setTextColor(if (night) 0xFF8C929C.toInt() else 0xFF8C929C.toInt())
+        window.statusBarColor = if (night) 0xFF1A1A1A.toInt() else 0xFFFFFFFF.toInt()
+        androidx.core.view.WindowCompat.getInsetsController(window, binding.root)
+            .isAppearanceLightStatusBars = !night
     }
 
     private fun saveProgress() {
@@ -319,22 +361,53 @@ class ReaderActivity : AppCompatActivity() {
                 override fun onStopTrackingTouch(sb: android.widget.SeekBar?) {}
             })
         }
-        val nightSwitch = android.widget.Switch(context).apply {
+        val nightSwitch = com.google.android.material.materialswitch.MaterialSwitch(context).apply {
             text = "夜间模式"
             isChecked = night
         }
+        val lineLabel = android.widget.TextView(context).apply {
+            // 注意：TextView 自带 lineHeight(Int) 属性，这里必须显式取外层字段
+            text = "行距：${String.format("%.1f", this@ReaderActivity.lineHeight)} 倍"
+            textSize = 14f
+            setPadding(0, 24, 0, 0)
+        }
+        val lineSeek = android.widget.SeekBar(context).apply {
+            max = 8
+            progress = ((lineHeight - 1.4f) / 0.1f).toInt().coerceIn(0, 8)
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: android.widget.SeekBar?, value: Int, fromUser: Boolean) {
+                    lineHeight = 1.4f + value * 0.1f
+                    lineLabel.text = "行距：${String.format("%.1f", lineHeight)} 倍"
+                }
+
+                override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}
+                override fun onStopTrackingTouch(sb: android.widget.SeekBar?) {}
+            })
+        }
+        val serifSwitch = com.google.android.material.materialswitch.MaterialSwitch(context).apply {
+            text = "宋体正文（默认系统黑体）"
+            textSize = 14f
+            isChecked = Session.serifFont()
+            setPadding(0, 16, 0, 0)
+        }
         layout.addView(label)
         layout.addView(seek)
+        layout.addView(lineLabel)
+        layout.addView(lineSeek)
+        layout.addView(serifSwitch)
         layout.addView(nightSwitch)
 
         MaterialAlertDialogBuilder(context)
             .setTitle("阅读设置")
-            .setView(layout)
+            .setView(androidx.core.widget.NestedScrollView(context).apply { addView(layout) })
             .setNegativeButton("取消", null)
             .setPositiveButton("应用") { _, _ ->
                 night = nightSwitch.isChecked
+                val serif = serifSwitch.isChecked
                 Session.setFontSize(fontSize)
                 Session.setNightMode(night)
+                Session.setLineHeight(lineHeight)
+                Session.setSerifFont(serif)
                 applyStyle()
             }
             .show()

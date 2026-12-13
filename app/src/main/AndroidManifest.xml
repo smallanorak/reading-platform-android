@@ -28,6 +28,14 @@
             android:exported="false" />
 
         <activity
+            android:name=".ui.ReviewsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.MyReviewsActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".ui.ReaderActivity"
             android:exported="true"
             android:launchMode="singleTop"

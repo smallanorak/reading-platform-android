@@ -1,17 +1,23 @@
 package com.reading.platform.app.ui
 
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import com.reading.platform.app.R
 import com.reading.platform.app.data.Api
 import com.reading.platform.app.data.BookItem
+import com.reading.platform.app.data.HomeData
 import com.reading.platform.app.data.NoteItem
+import com.reading.platform.app.data.ReviewItem
 import com.reading.platform.app.data.ShelfItem
 import com.reading.platform.app.databinding.ItemBookBinding
+import com.reading.platform.app.databinding.ItemBookRowBinding
 import com.reading.platform.app.databinding.ItemNoteBinding
+import com.reading.platform.app.databinding.ItemReviewBinding
 import com.reading.platform.app.databinding.ItemShelfBinding
+import com.reading.platform.app.databinding.ItemStoreSectionsBinding
 
 class BookAdapter(private val onClick: (BookItem) -> Unit) :
     RecyclerView.Adapter<BookAdapter.Holder>() {
@@ -151,4 +157,256 @@ class NoteAdapter(private val onOpen: (NoteItem) -> Unit) :
     }
 
     class Holder(val binding: ItemNoteBinding) : RecyclerView.ViewHolder(binding.root)
+}
+/**
+ * 分区横滑小书卡，用于「猜你喜欢 / 分类精选」。
+ */
+class BookRowAdapter(private val onClick: (BookItem) -> Unit) :
+    RecyclerView.Adapter<BookRowAdapter.Holder>() {
+
+    private val items = mutableListOf<BookItem>()
+
+    fun submit(list: List<BookItem>) {
+        items.clear()
+        items.addAll(list)
+        notifyDataSetChanged()
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+        val binding = ItemBookRowBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        return Holder(binding)
+    }
+
+    override fun getItemCount(): Int = items.size
+
+    override fun onBindViewHolder(holder: Holder, position: Int) {
+        val book = items[position]
+        val b = holder.binding
+        b.tvTitle.text = book.title
+        b.tvMeta.text = book.author.takeIf { it.isNotBlank() } ?: "佚名"
+        bindCover(b.coverBox, b.ivCover, b.tvInitial, book.title, Api.absolute(book.coverUrl))
+        b.root.setOnClickListener { onClick(book) }
+    }
+
+    class Holder(val binding: ItemBookRowBinding) : RecyclerView.ViewHolder(binding.root)
+}
+
+/**
+ * 「继续阅读」横滑：带阅读进度，点击直接跳到上次章节。
+ */
+class ContinueRowAdapter(private val onClick: (ShelfItem) -> Unit) :
+    RecyclerView.Adapter<ContinueRowAdapter.Holder>() {
+
+    private val items = mutableListOf<ShelfItem>()
+
+    fun submit(list: List<ShelfItem>) {
+        items.clear()
+        items.addAll(list)
+        notifyDataSetChanged()
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+        val binding = ItemBookRowBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        return Holder(binding)
+    }
+
+    override fun getItemCount(): Int = items.size
+
+    override fun onBindViewHolder(holder: Holder, position: Int) {
+        val item = items[position]
+        val b = holder.binding
+        b.tvTitle.text = item.title
+        val pct = item.progressPct?.toDoubleOrNull() ?: 0.0
+        b.tvMeta.text = if (pct <= 0.0) "未开始" else "已读 ${String.format("%.1f", pct)}%"
+        bindCover(b.coverBox, b.ivCover, b.tvInitial, item.title, Api.absolute(item.coverUrl))
+        b.root.setOnClickListener { onClick(item) }
+    }
+
+    class Holder(val binding: ItemBookRowBinding) : RecyclerView.ViewHolder(binding.root)
+}
+
+/**
+ * 书城首屏分区容器：继续阅读 / 猜你喜欢 / 各一级分类精选。
+ * 用单条目承载整块分区，交给 ConcatAdapter 与下方三列网格共存，
+ * spanSizeLookup 里把这一条占满 3 列。
+ */
+class StoreHeaderAdapter(
+    private val onBook: (BookItem) -> Unit,
+    private val onContinue: (ShelfItem) -> Unit,
+    private val onCategory: (String, String) -> Unit
+) : RecyclerView.Adapter<StoreHeaderAdapter.Holder>() {
+
+    private var home: HomeData? = null
+    private var continueItems: List<ShelfItem> = emptyList()
+
+    fun submit(home: HomeData?, continueList: List<ShelfItem>) {
+        this.home = home
+        this.continueItems = continueList
+        notifyDataSetChanged()
+    }
+
+    fun isEmpty(): Boolean = continueItems.isEmpty() && home?.recommended.isNullOrEmpty() && home?.sections.isNullOrEmpty()
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+        val binding = ItemStoreSectionsBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        return Holder(binding)
+    }
+
+    override fun getItemCount(): Int = 1
+
+    override fun onBindViewHolder(holder: Holder, position: Int) {
+        render(holder.binding.llSections)
+    }
+
+    private fun render(container: android.widget.LinearLayout) {
+        container.removeAllViews()
+        val data = home
+        if (continueItems.isNotEmpty()) {
+            addSection(container, "继续阅读", null, ContinueRowAdapter(onContinue).apply { submit(continueItems) })
+        }
+        val recommended = data?.recommended.orEmpty()
+        if (recommended.isNotEmpty()) {
+            addSection(container, "猜你喜欢", null, BookRowAdapter(onBook).apply { submit(recommended) })
+        }
+        data?.sections.orEmpty().forEach { section ->
+            addSection(
+                container, section.categoryName,
+                { onCategory(section.categoryId, section.categoryName) },
+                BookRowAdapter(onBook).apply { submit(section.books) }
+            )
+        }
+    }
+
+    private fun addSection(
+        container: android.widget.LinearLayout,
+        title: String,
+        onMore: (() -> Unit)?,
+        adapter: RecyclerView.Adapter<*>
+    ) {
+        val ctx = container.context
+        val density = ctx.resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+
+        val head = android.widget.LinearLayout(ctx).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(dp(7), dp(18), dp(7), dp(8))
+        }
+        head.addView(android.widget.TextView(ctx).apply {
+            text = title
+            textSize = 17f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(ctx.getColor(R.color.text_primary))
+            layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        if (onMore != null) {
+            head.addView(android.widget.TextView(ctx).apply {
+                text = "查看全部 ›"
+                textSize = 12f
+                setTextColor(ctx.getColor(R.color.brand))
+                setPadding(dp(8), dp(4), 0, dp(4))
+                setOnClickListener { onMore() }
+            })
+        }
+        container.addView(head)
+
+        val rv = RecyclerView(ctx).apply {
+            layoutManager = androidx.recyclerview.widget.LinearLayoutManager(ctx, RecyclerView.HORIZONTAL, false)
+            this.adapter = adapter
+            clipToPadding = false
+            setPadding(dp(7), 0, dp(7), 0)
+            isNestedScrollingEnabled = false
+        }
+        container.addView(rv, android.widget.LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+    }
+
+    class Holder(val binding: ItemStoreSectionsBinding) : RecyclerView.ViewHolder(binding.root)
+}
+
+/**
+ * 三处书架/分区/网格共用的封面绑定逻辑：有封面就 Coil 加载，没有就渐变 + 首字。
+ */
+fun bindCover(
+    coverBox: android.view.View,
+    ivCover: android.widget.ImageView,
+    tvInitial: android.widget.TextView,
+    title: String?,
+    coverUrl: String?
+) {
+    val density = ivCover.resources.displayMetrics.density
+    if (coverUrl.isNullOrBlank()) {
+        ivCover.setImageDrawable(null)
+        coverBox.background = coverPlaceholder(title.orEmpty(), density)
+        tvInitial.text = title?.take(1).orEmpty()
+        tvInitial.visibility = android.view.View.VISIBLE
+    } else {
+        coverBox.setBackgroundResource(R.drawable.bg_cover)
+        tvInitial.visibility = android.view.View.GONE
+        ivCover.load(coverUrl) {
+            placeholder(R.drawable.ic_cover_placeholder)
+            error(R.drawable.ic_cover_placeholder)
+        }
+    }
+}
+
+/**
+ * 书评列表：详情页与「我的书评」共用，showBook 控制是否展示所属书名。
+ */
+class ReviewAdapter(
+    private val showBook: Boolean,
+    private val onDelete: (ReviewItem) -> Unit
+) : RecyclerView.Adapter<ReviewAdapter.Holder>() {
+
+    private val items = mutableListOf<ReviewItem>()
+
+    /** 可选：点击整条书评的回调（我的书评用于跳回书籍详情） */
+    var onClick: ((ReviewItem) -> Unit)? = null
+
+    fun submit(list: List<ReviewItem>) {
+        items.clear()
+        items.addAll(list)
+        notifyDataSetChanged()
+    }
+
+    fun append(list: List<ReviewItem>) {
+        if (list.isEmpty()) return
+        val start = items.size
+        items.addAll(list)
+        notifyItemRangeInserted(start, list.size)
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+        val binding = ItemReviewBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        return Holder(binding)
+    }
+
+    override fun getItemCount(): Int = items.size
+
+    override fun onBindViewHolder(holder: Holder, position: Int) {
+        val item = items[position]
+        val b = holder.binding
+        b.tvNickname.text = item.nickname.ifBlank { "读书人" }
+        b.tvStars.text = "★".repeat(item.rating.coerceIn(1, 5)) + "☆".repeat(5 - item.rating.coerceIn(1, 5))
+        b.tvContent.text = item.content
+        b.tvTime.text = formatTime(item.createdAt)
+        if (showBook) {
+            b.tvBook.visibility = View.VISIBLE
+            b.tvBook.text = item.bookTitle ?: "未知书籍"
+        } else {
+            b.tvBook.visibility = View.GONE
+        }
+        b.btnDelete.visibility = if (item.mine) View.VISIBLE else View.GONE
+        b.btnDelete.setOnClickListener { onDelete(item) }
+        b.root.setOnClickListener { onClick?.invoke(item) }
+    }
+
+    private fun formatTime(raw: String?): String {
+        if (raw.isNullOrBlank()) return ""
+        // 后端返回 ISO 时间，截到分钟即可
+        return raw.replace("T", " ").take(16)
+    }
+
+    class Holder(val binding: ItemReviewBinding) : RecyclerView.ViewHolder(binding.root)
 }

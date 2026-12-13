@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
@@ -30,6 +31,7 @@ class BookDetailActivity : AppCompatActivity() {
     private var detail: BookDetail? = null
     private var inShelf = false
     private var downloading = false
+    private var reviewCount = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,8 +45,16 @@ class BookDetailActivity : AppCompatActivity() {
         binding.btnRead.setOnClickListener { read(1) }
         binding.btnShelf.setOnClickListener { toggleShelf(bookId) }
         binding.btnDownload.setOnClickListener { download(bookId) }
+        binding.btnWriteReview.setOnClickListener { writeReview(bookId) }
+        binding.tvAllReviews.setOnClickListener {
+            startActivity(Intent(this, ReviewsActivity::class.java).apply {
+                putExtra(ReviewsActivity.EXTRA_BOOK_ID, bookId)
+                putExtra(ReviewsActivity.EXTRA_BOOK_TITLE, detail?.title)
+            })
+        }
 
         load(bookId)
+        loadReviews(bookId)
     }
 
     private fun load(bookId: String) {
@@ -60,7 +70,9 @@ class BookDetailActivity : AppCompatActivity() {
                     if (data.chapterCount > 0) append(" · ${data.chapterCount} 章")
                     data.wordCount?.takeIf { it > 0 }?.let { append(" · ${it / 10000} 万字") }
                     data.format?.let { append(" · $it") }
-                    data.trialChapters.takeIf { it > 0 }?.let { append(" · 试读 $it 章") }
+                    if (data.chapterCount > 0) {
+                        data.trialChapters.takeIf { it > 0 }?.let { append(" · 试读 $it 章") }
+                    }
                 }
                 binding.tvSummary.text = data.summary?.takeIf { it.isNotBlank() } ?: "暂无简介"
                 val cover = Api.absolute(data.coverUrl)
@@ -93,6 +105,133 @@ class BookDetailActivity : AppCompatActivity() {
                 toast(e.message ?: "加载失败")
             }
         }
+    }
+
+    private fun loadReviews(bookId: String) {
+        lifecycleScope.launch {
+            try {
+                val summary = runCatching { Api.ratingSummary(bookId) }.getOrNull()
+                val page = runCatching { Api.reviews(bookId, 1, 3) }.getOrNull()
+                val list = page?.list.orEmpty()
+                reviewCount = (page?.total ?: 0).toInt()
+                binding.tvRating.text = if (summary == null || summary.count == 0) {
+                    "暂无评分"
+                } else {
+                    "★ %.1f · %d 条".format(summary.avg, summary.count)
+                }
+                binding.llReviews.removeAllViews()
+                binding.tvEmptyReviews.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
+                binding.tvAllReviews.visibility = if (reviewCount > list.size) View.VISIBLE else View.GONE
+                list.forEach { review -> binding.llReviews.addView(reviewView(review)) }
+            } catch (_: Exception) {
+                // 书评失败不影响购买/阅读主流程
+            }
+        }
+    }
+
+    private fun reviewView(review: com.reading.platform.app.data.ReviewItem): View {
+        val binding = com.reading.platform.app.databinding.ItemReviewBinding.inflate(layoutInflater, binding.llReviews, false)
+        binding.tvNickname.text = review.nickname.ifBlank { "读书人" }
+        val stars = review.rating.coerceIn(1, 5)
+        binding.tvStars.text = "★".repeat(stars) + "☆".repeat(5 - stars)
+        binding.tvContent.text = review.content
+        binding.tvTime.text = review.createdAt?.replace("T", " ")?.take(16).orEmpty()
+        binding.tvBook.visibility = View.GONE
+        binding.btnDelete.visibility = if (review.mine) View.VISIBLE else View.GONE
+        binding.btnDelete.setOnClickListener { deleteReview(review.id) }
+        return binding.root
+    }
+
+    private fun writeReview(bookId: String) {
+        if (Session.isGuest()) {
+            promptRegister(this, lifecycleScope) { writeReview(bookId) }
+            return
+        }
+        val density = resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+        val ratingBar = android.widget.RatingBar(this).apply {
+            numStars = 5
+            stepSize = 1f
+            rating = 5f
+            progressTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.brand))
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)
+            )
+        }
+        val input = android.widget.EditText(this).apply {
+            hint = "写下你的读书心得（10-2000 字），请勿留联系方式或外部链接"
+            minLines = 4
+            maxLines = 8
+            textSize = 15f
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        }
+        val container = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(android.widget.TextView(context).apply {
+                text = "打分"
+                textSize = 13f
+                setTextColor(getColor(R.color.text_secondary))
+            })
+            addView(ratingBar)
+            addView(input, android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(10) })
+        }
+        val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle("写书评")
+            .setView(container)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("发布", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val content = input.text.toString().trim()
+                if (content.length < 10) {
+                    toast("书评至少 10 个字")
+                    return@setOnClickListener
+                }
+                lifecycleScope.launch {
+                    try {
+                        Api.saveReview(bookId, ratingBar.rating.toInt().coerceIn(1, 5), content)
+                        toast("已发布")
+                        dialog.dismiss()
+                        loadReviews(bookId)
+                    } catch (e: ApiException) {
+                        // 游客或 token 失效：收口到注册/重新登录，避免只在 toast 里报错
+                        if (e.code == 40101 || e.code == 40103) {
+                            dialog.dismiss()
+                            promptRegister(this@BookDetailActivity, lifecycleScope) { writeReview(bookId) }
+                        } else {
+                            toast(e.message)
+                        }
+                    } catch (e: Exception) {
+                        toast(e.message ?: "发布失败")
+                    }
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun deleteReview(id: String) {
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setMessage("删除这条书评？")
+            .setNegativeButton("取消", null)
+            .setPositiveButton("删除") { _, _ ->
+                lifecycleScope.launch {
+                    try {
+                        Api.deleteReview(id)
+                        toast("已删除")
+                        detail?.id?.let { loadReviews(it) }
+                    } catch (e: Exception) {
+                        toast(e.message ?: "删除失败")
+                    }
+                }
+            }
+            .show()
     }
 
     private fun renderChapters(bookId: String) {

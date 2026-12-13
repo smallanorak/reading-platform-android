@@ -20,7 +20,7 @@ APK 命名固定为 `reading-platform.apk`，放到服务器 `/var/www/reading-a
 
 ## 状态
 
-1.0.1 已完成自测并上线：书城、详情、EPUB 分章阅读、书架、书签、笔记、离线下载均可在真机（模拟器）跑通，APK 已发布到下载页。
+1.1.0 已完成自测并上线：在 1.0.1 基础上新增书城分区与书评/读书心得闭环，原有阅读、书架、笔记、下载链路回归通过，APK 已发布到下载页。
 
 ### 1.0.1 视觉改版
 
@@ -32,6 +32,15 @@ APK 命名固定为 `reading-platform.apk`，放到服务器 `/var/www/reading-a
 
 改版前后截图见 `docs/screenshots/`（`v101-*` 为新版）。
 
+### 1.1.0 书城分区 + 书评
+
+- 书城首屏分区：继续阅读（按最近阅读时间）、猜你喜欢（按阅读量）、各一级分类精选，横滑书架 + 三列网格，搜索或筛选分类时自动收起分区。
+- 书评 / 读书心得：详情页展示评分均值与最新 3 条，支持打分（1-5 星）+ 2000 字内正文发布，每人每本一条（重复提交即更新），可删除自己的书评；「查看全部书评」进入列表页。
+- 我的书评：我的页新增入口，展示本人全部书评，点卡片回到书籍详情。
+- 章节标题兜底与后端解析同步修复（Unknown / Untitled / 无标题 一律回退为「第 N 章」）。
+
+截图：`docs/screenshots/v110-*`。
+
 ## 技术栈
 
 Kotlin 1.9.24 / AGP 8.5.2 / Gradle 8.7 / compileSdk 34 / minSdk 26 / View 体系 + ViewBinding / OkHttp + Gson / Coil / Coroutines / Material 3。
@@ -41,32 +50,32 @@ Kotlin 1.9.24 / AGP 8.5.2 / Gradle 8.7 / compileSdk 34 / minSdk 26 / View 体系
 
 单 module，`app/src/main/java/com/reading/platform/app/`：
 
-```
+``
 App.kt                 全局初始化（设备号、会话）
 data/Session.kt        令牌、设备号、字号/夜间等本地设置
 data/Models.kt         接口 DTO
 data/Api.kt            C 端接口封装 + 相对地址补全
 data/Downloader.kt     应用内离线下载（OkHttp 落盘 + 进度回调）
 ui/MainActivity.kt     单 Activity + 四个 Tab
-ui/StoreFragment.kt    书城（搜索、分类、分页）
+ui/StoreFragment.kt    书城（分区首页、搜索、分类、分页）
 ui/ShelfFragment.kt    书架（继续读、进度）
 ui/NoteFragment.kt     笔记列表
 ui/MineFragment.kt     我的（注册、服务地址、设置）
-ui/BookDetailActivity.kt  详情（简介、目录、加入书架、下载）
+ui/BookDetailActivity.kt  详情（简介、书评、目录、加入书架、下载）
 ui/ReaderActivity.kt      阅读器（WebView 分章、字号、夜间、书签、划线笔记）
 ui/Adapters.kt、ui/Ui.kt  列表适配器与通用 UI 工具
-```
+``
 
 ## 构建
 
 需要 JDK 17、Android SDK（platform 34 / build-tools 34.0.0）。本机开发环境装在 D 盘：
 
-```powershell
+``powershell
 $env:JAVA_HOME='D:\Java\jdk-17'
 $env:ANDROID_HOME='D:\Android\sdk'
 $env:GRADLE_USER_HOME='D:\Android\gradle-home'   # 默认 C 盘缓存会 AccessDenied，必须改到 D 盘
 & 'D:\Android\gradle\gradle-8.7\bin\gradle.bat' assembleRelease --no-daemon
-```
+``
 
 产物：`app/build/outputs/apk/release/app-release.apk`（约 5.5MB，已用 `keystore/reading-release.jks` 签名）。
 接口基址在 `app/build.gradle.kts` 的 `BuildConfig.API_BASE`，默认 `http://www.nohub.site/reading/api`，可用 `-PapiBase=` 覆盖。

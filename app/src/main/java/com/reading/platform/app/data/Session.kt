@@ -59,8 +59,36 @@ object Session {
     fun serifFont(): Boolean = sp.getBoolean(KEY_SERIF, false)
     fun setSerifFont(on: Boolean) = sp.edit().putBoolean(KEY_SERIF, on).apply()
 
+    // 阅读主题：PAPER / WHITE / GREEN / NIGHT，1.6.0 起取代旧的二值夜间开关
+    fun theme(): String = sp.getString(KEY_THEME, null)
+        ?: if (sp.getBoolean(KEY_NIGHT, false)) "NIGHT" else "PAPER"
+    fun setTheme(key: String) {
+        sp.edit().putString(KEY_THEME, key).putBoolean(KEY_NIGHT, key == "NIGHT").apply()
+    }
+
+    // 首行缩进（中文长文习惯，默认开启）
+    fun indent(): Boolean = sp.getBoolean(KEY_INDENT, true)
+    fun setIndent(on: Boolean) = sp.edit().putBoolean(KEY_INDENT, on).apply()
+
+    // ---- 本地阅读进度 ----
+    // PDF 按页码记，其余按章节记；都只在本地存，避免把本地文件的伪章节写进服务端进度
+    fun localPage(bookId: String, total: Int): Int =
+        sp.getInt("local_page_$bookId", 0).coerceIn(0, (total - 1).coerceAtLeast(0))
+
+    fun setLocalPage(bookId: String, page: Int) = sp.edit().putInt("local_page_$bookId", page).apply()
+
+    fun localChapter(bookId: String): Int = sp.getInt("local_chapter_$bookId", 0)
+
+    fun setLocalChapter(bookId: String, index: Int) = sp.edit().putInt("local_chapter_$bookId", index).apply()
+
+    fun localOffset(bookId: String): Int = sp.getInt("local_offset_$bookId", 0)
+
+    fun setLocalOffset(bookId: String, offset: Int) = sp.edit().putInt("local_offset_$bookId", offset).apply()
+
     private const val KEY_LINE = "line_height"
     private const val KEY_SERIF = "serif_font"
+    private const val KEY_THEME = "reader_theme"
+    private const val KEY_INDENT = "reader_indent"
 
     private const val KEY_TOKEN = "token"
     private const val KEY_USER_ID = "user_id"

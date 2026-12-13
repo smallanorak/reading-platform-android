@@ -17,6 +17,7 @@ import com.reading.platform.app.data.BookDetail
 import com.reading.platform.app.data.Downloader
 import com.reading.platform.app.data.Session
 import com.reading.platform.app.databinding.ActivityBookDetailBinding
+import com.reading.platform.app.reader.LocalBookParser
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -106,12 +107,10 @@ class BookDetailActivity : AppCompatActivity() {
                     inShelf = shelf.any { it.bookId == data.id }
                     binding.btnShelf.text = if (inShelf) "已在书架" else "加入书架"
                 }
-                // PDF 与未解析出章节的书不支持在线分章阅读，引导下载
-                val readable = data.format != "PDF" && data.chapterCount > 0
-                if (!readable) {
-                    binding.btnRead.text = "下载阅读"
-                    binding.btnRead.setOnClickListener { download(data.id) }
-                }
+                // 1.6.0 起所有格式都能在 App 内读：有章节走在线阅读，PDF/本地书下载后由内置阅读器渲染
+                val onlineReadable = data.chapterCount > 0 && data.format != "PDF"
+                binding.btnRead.text = if (onlineReadable) "开始阅读" else "下载并阅读"
+                binding.btnRead.setOnClickListener { startReading(data.id) }
                 renderChapters(data.id)
             } catch (e: Exception) {
                 toast(e.message ?: "加载失败")
@@ -260,7 +259,7 @@ class BookDetailActivity : AppCompatActivity() {
                 binding.llChapters.removeAllViews()
                 if (chapters.isEmpty()) {
                     binding.llChapters.addView(TextView(this@BookDetailActivity).apply {
-                        text = "本书为 PDF，暂无在线章节；点上方「下载阅读」保存文件后用阅读器打开。"
+                        text = "这类书没有分章目录（PDF / 本地文件），点上方「下载并阅读」，下载完可以直接在 App 里翻页阅读，也能调字号和背景。"
                         textSize = 13f
                         setTextColor(getColor(R.color.text_secondary))
                         setPadding(0, 12, 0, 0)
@@ -305,6 +304,18 @@ class BookDetailActivity : AppCompatActivity() {
             return
         }
         read(chapterNo)
+    }
+
+    /**
+     * 「开始阅读」的总入口：先判断能不能在线分章读，不能就先下载再用内置阅读器打开。
+     */
+    private fun startReading(bookId: String) {
+        val book = detail
+        if (book != null && book.chapterCount > 0 && book.format != "PDF") {
+            read(1)
+        } else {
+            download(bookId)
+        }
     }
 
     private fun read(chapterNo: Int) {
@@ -366,7 +377,7 @@ class BookDetailActivity : AppCompatActivity() {
                 }
                 val fileName = info?.fileName ?: "$bookId.${info?.format?.lowercase() ?: "epub"}"
                 if (Downloader.isDownloaded(this@BookDetailActivity, fileName)) {
-                    openFile(Downloader.localFile(this@BookDetailActivity, fileName))
+                    openBook(Downloader.localFile(this@BookDetailActivity, fileName))
                     return@launch
                 }
                 downloading = true
@@ -379,7 +390,7 @@ class BookDetailActivity : AppCompatActivity() {
                     }
                 }
                 toast("下载完成：${file.name}")
-                openFile(file)
+                openBook(file)
             } catch (e: Exception) {
                 toast(e.message ?: "下载失败")
             } finally {
@@ -390,6 +401,32 @@ class BookDetailActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * 打开已下载的书：优先用 App 内置阅读器，只有在格式完全不认识时才交给外部应用。
+     */
+    private fun openBook(file: File) {
+        val ext = file.extension.lowercase()
+        val book = detail
+        if (ext == "pdf") {
+            startActivity(Intent(this, PdfReaderActivity::class.java).apply {
+                putExtra(PdfReaderActivity.EXTRA_BOOK_ID, book?.id ?: "")
+                putExtra(PdfReaderActivity.EXTRA_BOOK_TITLE, book?.title ?: file.nameWithoutExtension)
+                putExtra(PdfReaderActivity.EXTRA_FILE_PATH, file.absolutePath)
+            })
+            return
+        }
+        if (LocalBookParser.isSupported(file.name)) {
+            startActivity(Intent(this, LocalReaderActivity::class.java).apply {
+                putExtra(LocalReaderActivity.EXTRA_BOOK_ID, book?.id ?: "")
+                putExtra(LocalReaderActivity.EXTRA_BOOK_TITLE, book?.title ?: file.nameWithoutExtension)
+                putExtra(LocalReaderActivity.EXTRA_FILE_PATH, file.absolutePath)
+            })
+            return
+        }
+        openFile(file)
+    }
+
+    /** 兜底：交给系统选择外部应用（chm 等少见格式） */
     private fun openFile(file: File) {
         val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
         val mime = when (file.extension.lowercase()) {

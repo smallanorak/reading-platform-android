@@ -11,8 +11,8 @@ android {
         applicationId = "com.reading.platform.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.2.0"
+        versionCode = 5
+        versionName = "1.3.0"
 
         // 线上服务地址；用 -PapiBase=... 可在打包时覆盖
         val apiBase = (project.findProperty("apiBase") as String?)
@@ -87,4 +87,5 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
 }
+
 

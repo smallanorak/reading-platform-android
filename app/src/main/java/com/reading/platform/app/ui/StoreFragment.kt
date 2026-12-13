@@ -53,6 +53,12 @@ class StoreFragment : Fragment() {
         binding.rvBooks.adapter = ConcatAdapter(headerAdapter, bookAdapter)
         binding.swipe.setOnRefreshListener { load(reset = true) }
         binding.btnSearch.setOnClickListener { search() }
+        binding.tvStoryEntry.setOnClickListener {
+            startActivity(
+                android.content.Intent(requireContext(), StoryListActivity::class.java)
+                    .putExtra(StoryListActivity.EXTRA_MODE, StoryListActivity.MODE_PUBLIC)
+            )
+        }
         binding.etSearch.setOnEditorActionListener { _, _, _ ->
             search()
             true

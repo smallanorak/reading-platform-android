@@ -110,6 +110,32 @@ object Api {
     suspend fun downloadUrl(id: String): DownloadInfo? =
         call("GET", "/app/books/$id/download", null, DownloadInfo::class.java)
 
+    suspend fun home(): HomeData? = call("GET", "/app/home", null, HomeData::class.java)
+
+    // ---------- 书评 / 读书心得 ----------
+
+    suspend fun reviews(bookId: String, page: Int = 1, size: Int = 10): PageData<ReviewItem>? = call(
+        "GET", "/app/books/$bookId/reviews?page=$page&size=$size", null,
+        TypeToken.getParameterized(PageData::class.java, ReviewItem::class.java).type
+    )
+
+    suspend fun ratingSummary(bookId: String): RatingSummary? =
+        call("GET", "/app/books/$bookId/reviews/summary", null, RatingSummary::class.java)
+
+    suspend fun saveReview(bookId: String, rating: Int, content: String): String? = call(
+        "POST", "/app/books/$bookId/reviews", mapOf("rating" to rating, "content" to content),
+        String::class.java
+    )
+
+    suspend fun myReviews(page: Int = 1, size: Int = 20): PageData<ReviewItem>? = call(
+        "GET", "/app/reviews/mine?page=$page&size=$size", null,
+        TypeToken.getParameterized(PageData::class.java, ReviewItem::class.java).type
+    )
+
+    suspend fun deleteReview(id: String) {
+        call<Any>("DELETE", "/app/reviews/$id", null, Any::class.java)
+    }
+
     // ---------- 个人书库 ----------
 
     suspend fun shelf(): List<ShelfItem>? =

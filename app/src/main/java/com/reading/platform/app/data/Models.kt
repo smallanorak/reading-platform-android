@@ -133,3 +133,32 @@ data class DownloadInfo(
     val url: String? = null,
     val expireSeconds: Long = 0
 )
+
+data class HomeSection(
+    val categoryId: String = "",
+    val categoryName: String = "",
+    val books: List<BookItem> = emptyList()
+)
+
+data class HomeData(
+    val recommended: List<BookItem> = emptyList(),
+    val sections: List<HomeSection> = emptyList()
+)
+
+data class ReviewItem(
+    val id: String = "",
+    val bookId: String = "",
+    val bookTitle: String? = null,
+    val bookCover: String? = null,
+    val nickname: String = "",
+    val rating: Int = 5,
+    val content: String = "",
+    val likeCount: Int = 0,
+    val mine: Boolean = false,
+    val createdAt: String? = null
+)
+
+data class RatingSummary(
+    val avg: Float = 0f,
+    val count: Int = 0
+)

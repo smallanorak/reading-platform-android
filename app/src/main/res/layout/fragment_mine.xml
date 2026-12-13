@@ -117,6 +117,17 @@
                         app:cornerRadius="10dp" />
 
                     <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnMyReviews"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:gravity="start|center_vertical"
+                        android:text="我的书评"
+                        android:textSize="15sp" />
+
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnAbout"
                         style="@style/Widget.Material3.Button.TextButton"
                         android:layout_width="match_parent"

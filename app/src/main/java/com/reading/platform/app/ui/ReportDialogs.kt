@@ -32,6 +32,12 @@ object ReportDialogs {
         }
     }
 
+    fun reportBook(activity: AppCompatActivity, bookId: String) {
+        pickReason(activity) { reasonType, reason ->
+            Api.report("BOOK", bookId, reasonType, reason)
+        }
+    }
+
     private fun pickReason(
         activity: AppCompatActivity,
         submit: suspend (reasonType: String, reason: String?) -> Unit

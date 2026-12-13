@@ -42,6 +42,7 @@ class BookDetailActivity : AppCompatActivity() {
         binding.tvTitle.text = intent.getStringExtra(EXTRA_TITLE).orEmpty()
 
         binding.btnBack.setOnClickListener { finish() }
+        binding.btnMore.setOnClickListener { showMore(bookId) }
         binding.btnRead.setOnClickListener { read(1) }
         binding.btnShelf.setOnClickListener { toggleShelf(bookId) }
         binding.btnDownload.setOnClickListener { download(bookId) }
@@ -58,6 +59,14 @@ class BookDetailActivity : AppCompatActivity() {
 
         load(bookId)
         loadReviews(bookId)
+    }
+
+    private fun showMore(bookId: String) {
+        if (bookId.isBlank()) return
+        val items = arrayOf("举报本书")
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setItems(items) { _, _ -> ReportDialogs.reportBook(this, bookId) }
+            .show()
     }
 
     private fun load(bookId: String) {

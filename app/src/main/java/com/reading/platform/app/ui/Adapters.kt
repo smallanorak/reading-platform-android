@@ -12,12 +12,14 @@ import com.reading.platform.app.data.HomeData
 import com.reading.platform.app.data.NoteItem
 import com.reading.platform.app.data.ReviewItem
 import com.reading.platform.app.data.ShelfItem
+import com.reading.platform.app.data.SubmissionItem
 import com.reading.platform.app.databinding.ItemBookBinding
 import com.reading.platform.app.databinding.ItemBookRowBinding
 import com.reading.platform.app.databinding.ItemNoteBinding
 import com.reading.platform.app.databinding.ItemReviewBinding
 import com.reading.platform.app.databinding.ItemShelfBinding
 import com.reading.platform.app.databinding.ItemStoreSectionsBinding
+import com.reading.platform.app.databinding.ItemSubmissionBinding
 
 class BookAdapter(private val onClick: (BookItem) -> Unit) :
     RecyclerView.Adapter<BookAdapter.Holder>() {
@@ -409,4 +411,70 @@ class ReviewAdapter(
     }
 
     class Holder(val binding: ItemReviewBinding) : RecyclerView.ViewHolder(binding.root)
+}
+
+/**
+ * 我的投稿列表：状态用浅底标签区分，驳回原因直接展示在卡片里。
+ */
+class SubmissionAdapter(private val onClick: (SubmissionItem) -> Unit) :
+    RecyclerView.Adapter<SubmissionAdapter.Holder>() {
+
+    private val items = mutableListOf<SubmissionItem>()
+
+    fun submit(list: List<SubmissionItem>) {
+        items.clear()
+        items.addAll(list)
+        notifyDataSetChanged()
+    }
+
+    fun append(list: List<SubmissionItem>) {
+        if (list.isEmpty()) return
+        val start = items.size
+        items.addAll(list)
+        notifyItemRangeInserted(start, list.size)
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+        val binding = ItemSubmissionBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        return Holder(binding)
+    }
+
+    override fun getItemCount(): Int = items.size
+
+    override fun onBindViewHolder(holder: Holder, position: Int) {
+        val item = items[position]
+        val b = holder.binding
+        val ctx = b.root.context
+        b.tvTitle.text = item.title
+        b.tvStatus.text = item.statusName.ifBlank { "待审核" }
+
+        val (bgRes, fgRes) = when (item.status) {
+            "APPROVED" -> R.color.success_light to R.color.success
+            "REJECTED" -> R.color.danger_light to R.color.danger
+            else -> R.color.warn_light to R.color.warn
+        }
+        b.tvStatus.backgroundTintList = android.content.res.ColorStateList.valueOf(
+            androidx.core.content.ContextCompat.getColor(ctx, bgRes)
+        )
+        b.tvStatus.setTextColor(androidx.core.content.ContextCompat.getColor(ctx, fgRes))
+
+        val size = when {
+            item.fileSize <= 0 -> "-"
+            item.fileSize < 1024 * 1024 -> "${item.fileSize / 1024} KB"
+            else -> String.format("%.1f MB", item.fileSize / 1024f / 1024f)
+        }
+        val category = item.categoryName ?: "未分类"
+        b.tvMeta.text = "$category · ${item.format ?: ""} · $size · ${item.chapterCount} 章"
+
+        if (item.status == "REJECTED" && !item.rejectReason.isNullOrBlank()) {
+            b.tvReject.visibility = View.VISIBLE
+            b.tvReject.text = "驳回原因：${item.rejectReason}"
+        } else {
+            b.tvReject.visibility = View.GONE
+        }
+        b.tvTime.text = "提交于 " + (item.createdAt ?: "").replace("T", " ").take(16)
+        b.root.setOnClickListener { onClick(item) }
+    }
+
+    class Holder(val binding: ItemSubmissionBinding) : RecyclerView.ViewHolder(binding.root)
 }

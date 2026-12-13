@@ -18,4 +18,12 @@
     <color name="text_tertiary">#8C929C</color>
 
     <color name="white">#FFFFFF</color>
+
+    <!-- 状态色：浅底 + 深字，只用于标签 -->
+    <color name="success">#1F7A45</color>
+    <color name="success_light">#E8F5EC</color>
+    <color name="warn">#9A6400</color>
+    <color name="warn_light">#FFF4E0</color>
+    <color name="danger">#B3261E</color>
+    <color name="danger_light">#FDECEC</color>
 </resources>

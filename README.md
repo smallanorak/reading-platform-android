@@ -20,7 +20,18 @@ APK 命名固定为 `reading-platform.apk`，放到服务器 `/var/www/reading-a
 
 ## 状态
 
-1.3.0 已完成自测并上线（`versionCode 5`）：新增原创故事连载（写故事、自动存稿、发布机审、阅读器、收藏），APK 已发布到下载页。
+当前 `versionCode 9 / 1.6.1`，已上线。PDF 书籍由服务端转成可翻章的 EPUB 后，App 无需改动即可在线分章阅读、调字号（扫描件转出来的是图片版，字号不可调）。
+
+### 1.6.1
+
+- 深链 / 书架切到另一本书时清空上一本的章节列表，修复标题与底部分页错位（`1 / 83` 这类串号）；
+- 阅读设置面板改为递归整棵视图树着色，修复夜间主题下标题与标签颜色过暗。
+
+### 1.6.0
+
+- 内置 PDF 阅读器（`PdfPageView` + `PdfReaderActivity`）：双指缩放、双击放大、点两侧翻页、页码跳转、记住上次页码，夜间只降亮度不反色；
+- 本地解析 MOBI / TXT（`LocalBookParser`）：PalmDOC 解压、GBK 解码；
+- 阅读设置升级为四套背景（纸张 / 白色 / 护眼 / 夜间）+ 字号 + 行距 + 宋体 + 首行缩进，改动即时生效。
 
 ### 1.3.0 原创故事
 
@@ -100,8 +111,20 @@ $env:GRADLE_USER_HOME='D:\Android\gradle-home'   # 默认 C 盘缓存会 AccessD
 & 'D:\Android\gradle\gradle-8.7\bin\gradle.bat' assembleRelease --no-daemon
 ``
 
-产物：`app/build/outputs/apk/release/app-release.apk`（约 5.5MB，已用 `keystore/reading-release.jks` 签名）。
-接口基址在 `app/build.gradle.kts` 的 `BuildConfig.API_BASE`，默认 `http://www.nohub.site/reading/api`，可用 `-PapiBase=` 覆盖。
+产物：`app/build/outputs/apk/release/app-release.apk`（约 5.6MB）。
+
+发布签名不写进仓库：在仓库根的 `local.properties`（已被 `.gitignore` 忽略）里配置，或用同名环境变量：
+
+```properties
+RELEASE_STORE_FILE=keystore/reading-release.jks
+RELEASE_STORE_PASSWORD=***
+RELEASE_KEY_ALIAS=reading
+RELEASE_KEY_PASSWORD=***
+```
+
+缺任一项时 `assembleRelease` 只出未签名包，不会去猜口令。`keystore/` 整目录不入库。
+
+接口基址在 `app/build.gradle.kts` 的 `BuildConfig.API_BASE`，默认 `https://www.nohub.site/reading/api`，可用 `-PapiBase=` 覆盖。
 
 ## 发布 APK
 

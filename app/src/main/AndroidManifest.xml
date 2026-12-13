@@ -35,7 +35,27 @@
             android:name=".ui.MyReviewsActivity"
             android:exported="false" />
 
+                <activity
+            android:name=".ui.StoryListActivity"
+            android:exported="false" />
+
         <activity
+            android:name=".ui.StoryDetailActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.StoryReaderActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.StoryEditActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.ChapterEditActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+<activity
             android:name=".ui.SubmissionsActivity"
             android:exported="false" />
 

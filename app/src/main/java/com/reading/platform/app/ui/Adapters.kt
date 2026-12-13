@@ -3,6 +3,7 @@ package com.reading.platform.app.ui
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import com.reading.platform.app.R
@@ -12,6 +13,8 @@ import com.reading.platform.app.data.HomeData
 import com.reading.platform.app.data.NoteItem
 import com.reading.platform.app.data.ReviewItem
 import com.reading.platform.app.data.ShelfItem
+import com.reading.platform.app.data.StoryChapterItem
+import com.reading.platform.app.data.StoryItem
 import com.reading.platform.app.data.SubmissionItem
 import com.reading.platform.app.databinding.ItemBookBinding
 import com.reading.platform.app.databinding.ItemBookRowBinding
@@ -19,6 +22,8 @@ import com.reading.platform.app.databinding.ItemNoteBinding
 import com.reading.platform.app.databinding.ItemReviewBinding
 import com.reading.platform.app.databinding.ItemShelfBinding
 import com.reading.platform.app.databinding.ItemStoreSectionsBinding
+import com.reading.platform.app.databinding.ItemStoryBinding
+import com.reading.platform.app.databinding.ItemStoryChapterBinding
 import com.reading.platform.app.databinding.ItemSubmissionBinding
 
 class BookAdapter(private val onClick: (BookItem) -> Unit) :
@@ -478,3 +483,111 @@ class SubmissionAdapter(private val onClick: (SubmissionItem) -> Unit) :
 
     class Holder(val binding: ItemSubmissionBinding) : RecyclerView.ViewHolder(binding.root)
 }
+
+/**
+ * 故事卡片（公开列表 / 我的故事 / 收藏共用）。状态 chip 配色按故事状态区分。
+ */
+class StoryAdapter(private val onClick: (StoryItem) -> Unit) :
+    RecyclerView.Adapter<StoryAdapter.Holder>() {
+
+    private val items = mutableListOf<StoryItem>()
+
+    fun submit(list: List<StoryItem>) {
+        items.clear()
+        items.addAll(list)
+        notifyDataSetChanged()
+    }
+
+    fun append(list: List<StoryItem>) {
+        if (list.isEmpty()) return
+        val start = items.size
+        items.addAll(list)
+        notifyItemRangeInserted(start, list.size)
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+        val binding = ItemStoryBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        return Holder(binding)
+    }
+
+    override fun getItemCount(): Int = items.size
+
+    override fun onBindViewHolder(holder: Holder, position: Int) {
+        val item = items[position]
+        val b = holder.binding
+        val ctx = b.root.context
+        b.tvTitle.text = item.title
+        b.tvSummary.text = item.summary.orEmpty().ifBlank { "作者还没写简介" }
+        b.tvStatus.text = item.statusName.ifBlank { "连载中" }
+        when (item.status) {
+            "DRAFT" -> {
+                b.tvStatus.setTextColor(ContextCompat.getColor(ctx, R.color.warn))
+                b.tvStatus.setBackgroundResource(R.drawable.bg_status_chip)
+            }
+            "OFFLINE" -> b.tvStatus.setTextColor(ContextCompat.getColor(ctx, R.color.danger))
+            "FINISHED" -> b.tvStatus.setTextColor(ContextCompat.getColor(ctx, R.color.text_secondary))
+            else -> b.tvStatus.setTextColor(ContextCompat.getColor(ctx, R.color.success))
+        }
+        val parts = mutableListOf<String>()
+        item.categoryName?.takeIf { it.isNotBlank() }?.let { parts.add(it) }
+        parts.add("${item.chapterCount} 章")
+        parts.add("${formatWords(item.wordCount)}字")
+        if (item.readCount > 0) parts.add("${item.readCount} 阅读")
+        if (item.favoriteCount > 0) parts.add("${item.favoriteCount} 收藏")
+        item.lastChapterAt?.takeIf { it.isNotBlank() }?.let { parts.add("更新 " + it.take(10)) }
+        b.tvMeta.text = parts.joinToString(" · ")
+        b.root.setOnClickListener { onClick(item) }
+    }
+
+    class Holder(val binding: ItemStoryBinding) : RecyclerView.ViewHolder(binding.root)
+}
+
+/**
+ * 章节目录：detail 页只读；编辑页支持点击进入写作、长按删除。
+ */
+class StoryChapterAdapter(
+    private val onClick: (StoryChapterItem) -> Unit,
+    private val onLongClick: ((StoryChapterItem) -> Unit)? = null
+) : RecyclerView.Adapter<StoryChapterAdapter.Holder>() {
+
+    private val items = mutableListOf<StoryChapterItem>()
+
+    fun submit(list: List<StoryChapterItem>) {
+        items.clear()
+        items.addAll(list)
+        notifyDataSetChanged()
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+        val binding = ItemStoryChapterBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        return Holder(binding)
+    }
+
+    override fun getItemCount(): Int = items.size
+
+    override fun onBindViewHolder(holder: Holder, position: Int) {
+        val item = items[position]
+        val b = holder.binding
+        b.tvNo.text = "第 ${item.chapterNo} 章"
+        b.tvTitle.text = item.title
+        val status = when (item.status) {
+            "PUBLISHED" -> "${item.charCount} 字"
+            "HIDDEN" -> "已隐藏"
+            else -> "草稿 · ${item.charCount} 字"
+        }
+        b.tvStatus.text = status
+        b.root.setOnClickListener { onClick(item) }
+        b.root.setOnLongClickListener {
+            if (onLongClick != null) {
+                onLongClick.invoke(item)
+                true
+            } else false
+        }
+    }
+
+    class Holder(val binding: ItemStoryChapterBinding) : RecyclerView.ViewHolder(binding.root)
+}
+
+internal fun formatWords(words: Int): String =
+    if (words >= 10000) String.format("%.1f万", words / 10000.0) else words.toString()
+

@@ -190,3 +190,72 @@ data class SubmissionItem(
     val createdAt: String? = null,
     val updatedAt: String? = null
 )
+// ---------------- 原创故事（v1.3） ----------------
+
+data class StoryItem(
+    val id: String = "",
+    val title: String = "",
+    val summary: String? = null,
+    val categoryName: String? = null,
+    val status: String = "",
+    val statusName: String = "",
+    val chapterCount: Int = 0,
+    val wordCount: Int = 0,
+    val readCount: Int = 0,
+    val favoriteCount: Int = 0,
+    val favorited: Boolean = false,
+    val lastChapterAt: String? = null,
+    val createdAt: String? = null
+)
+
+data class StoryChapterItem(
+    val id: String = "",
+    val chapterNo: Int = 0,
+    val title: String = "",
+    val charCount: Int = 0,
+    val status: String = "",
+    val statusName: String = "",
+    val updatedAt: String? = null
+)
+
+data class StoryDetail(
+    val id: String = "",
+    val title: String = "",
+    val summary: String? = null,
+    val categoryName: String? = null,
+    val status: String = "",
+    val statusName: String = "",
+    val reviewStatus: String = "",
+    val chapterCount: Int = 0,
+    val wordCount: Int = 0,
+    val readCount: Int = 0,
+    val favoriteCount: Int = 0,
+    val favorited: Boolean = false,
+    val own: Boolean = false,
+    val authorNickname: String? = null,
+    val lastChapterAt: String? = null,
+    val createdAt: String? = null,
+    val chapters: List<StoryChapterItem> = emptyList()
+)
+
+data class StoryChapterContent(
+    val storyId: String = "",
+    val chapterNo: String = "",
+    val title: String = "",
+    val content: String = "",
+    val charCount: Int = 0,
+    val status: String? = null,
+    val prevChapterNo: String? = null,
+    val nextChapterNo: String? = null
+)
+
+data class PublishResult(
+    val status: String = "",
+    val message: String? = null,
+    val riskHits: List<String> = emptyList()
+)
+
+data class FavoriteResult(
+    val favorited: Boolean = false,
+    val favoriteCount: Int = 0
+)

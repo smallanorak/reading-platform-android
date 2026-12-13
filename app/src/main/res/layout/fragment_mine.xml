@@ -139,6 +139,28 @@
                         android:textSize="15sp" />
 
                     <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnMyStories"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:gravity="start|center_vertical"
+                        android:text="我的故事"
+                        android:textSize="15sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnFavoriteStories"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:gravity="start|center_vertical"
+                        android:text="故事收藏"
+                        android:textSize="15sp" />
+
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnAbout"
                         style="@style/Widget.Material3.Button.TextButton"
                         android:layout_width="match_parent"

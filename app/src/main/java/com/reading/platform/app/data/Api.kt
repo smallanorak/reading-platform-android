@@ -265,4 +265,52 @@ object Api {
         "comment" to comment,
         "color" to "yellow"
     ), String::class.java)
+    // ---------------- 原创故事（v1.3） ----------------
+
+    suspend fun stories(page: Int, size: Int, categoryId: String? = null, keyword: String? = null): PageData<StoryItem>? {
+        val q = StringBuilder("/app/stories?page=$page&size=$size")
+        if (!categoryId.isNullOrBlank()) q.append("&categoryId=$categoryId")
+        if (!keyword.isNullOrBlank()) q.append("&keyword=${java.net.URLEncoder.encode(keyword, "UTF-8")}")
+        return call("GET", q.toString(), null, TypeToken.getParameterized(PageData::class.java, StoryItem::class.java).type)
+    }
+
+    suspend fun storyDetail(id: String): StoryDetail? = call("GET", "/app/stories/$id", null, StoryDetail::class.java)
+
+    suspend fun storyChapter(id: String, no: Int): StoryChapterContent? =
+        call("GET", "/app/stories/$id/chapters/$no", null, StoryChapterContent::class.java)
+
+    suspend fun myStories(page: Int, size: Int): PageData<StoryItem>? = call(
+        "GET", "/app/stories/mine?page=$page&size=$size", null,
+        TypeToken.getParameterized(PageData::class.java, StoryItem::class.java).type
+    )
+
+    suspend fun favoriteStories(page: Int, size: Int): PageData<StoryItem>? = call(
+        "GET", "/app/stories/favorites?page=$page&size=$size", null,
+        TypeToken.getParameterized(PageData::class.java, StoryItem::class.java).type
+    )
+
+    suspend fun createStory(title: String, summary: String?, categoryId: String?): String? =
+        call("POST", "/app/stories", mapOf("title" to title, "summary" to summary, "categoryId" to categoryId), String::class.java)
+
+    suspend fun updateStory(id: String, title: String, summary: String?, categoryId: String?): Any? =
+        call("PUT", "/app/stories/$id", mapOf("title" to title, "summary" to summary, "categoryId" to categoryId), Any::class.java)
+
+    suspend fun deleteStory(id: String): Any? = call("DELETE", "/app/stories/$id", null, Any::class.java)
+
+    suspend fun finishStory(id: String): Any? = call("POST", "/app/stories/$id/finish", null, Any::class.java)
+
+    suspend fun saveNewChapter(storyId: String, title: String, content: String): Int? =
+        call("POST", "/app/stories/$storyId/chapters", mapOf("title" to title, "content" to content), Integer::class.java)
+
+    suspend fun saveChapter(storyId: String, no: Int, title: String, content: String): Int? =
+        call("PUT", "/app/stories/$storyId/chapters/$no", mapOf("title" to title, "content" to content), Integer::class.java)
+
+    suspend fun publishChapter(storyId: String, no: Int): PublishResult? =
+        call("POST", "/app/stories/$storyId/chapters/$no/publish", null, PublishResult::class.java)
+
+    suspend fun deleteChapter(storyId: String, no: Int): Any? =
+        call("DELETE", "/app/stories/$storyId/chapters/$no", null, Any::class.java)
+
+    suspend fun toggleStoryFavorite(id: String): FavoriteResult? =
+        call("POST", "/app/stories/$id/favorite", null, FavoriteResult::class.java)
 }

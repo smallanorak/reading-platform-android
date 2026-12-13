@@ -31,6 +31,18 @@ class MineFragment : Fragment() {
         binding.btnMySubmissions.setOnClickListener {
             startActivity(android.content.Intent(requireContext(), SubmissionsActivity::class.java))
         }
+        binding.btnMyStories.setOnClickListener {
+            startActivity(
+                android.content.Intent(requireContext(), StoryListActivity::class.java)
+                    .putExtra(StoryListActivity.EXTRA_MODE, StoryListActivity.MODE_MINE)
+            )
+        }
+        binding.btnFavoriteStories.setOnClickListener {
+            startActivity(
+                android.content.Intent(requireContext(), StoryListActivity::class.java)
+                    .putExtra(StoryListActivity.EXTRA_MODE, StoryListActivity.MODE_FAVORITE)
+            )
+        }
         binding.btnAbout.setOnClickListener { showAbout() }
         binding.tvDevice.text = "设备标识：${Session.deviceId()?.takeLast(8) ?: "-"}"
         binding.tvServer.text = "服务地址：${BuildConfig.API_BASE}"

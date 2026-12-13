@@ -70,6 +70,18 @@ object Session {
     fun indent(): Boolean = sp.getBoolean(KEY_INDENT, true)
     fun setIndent(on: Boolean) = sp.edit().putBoolean(KEY_INDENT, on).apply()
 
+    // 左右边距档位：0 紧凑 1 标准 2 宽松（对应 16/22/30 dp）
+    fun marginLevel(): Int = sp.getInt(KEY_MARGIN, 1).coerceIn(0, 2)
+    fun setMarginLevel(level: Int) = sp.edit().putInt(KEY_MARGIN, level.coerceIn(0, 2)).apply()
+
+    // 段间距档位：0 紧凑 1 标准 2 宽松
+    fun paragraphLevel(): Int = sp.getInt(KEY_PARA, 1).coerceIn(0, 2)
+    fun setParagraphLevel(level: Int) = sp.edit().putInt(KEY_PARA, level.coerceIn(0, 2)).apply()
+
+    // 阅读页亮度：-1 表示跟随系统，0.2-1.0 为手动值
+    fun brightness(): Float = sp.getFloat(KEY_BRIGHTNESS, -1f)
+    fun setBrightness(value: Float) = sp.edit().putFloat(KEY_BRIGHTNESS, value).apply()
+
     // ---- 本地阅读进度 ----
     // PDF 按页码记，其余按章节记；都只在本地存，避免把本地文件的伪章节写进服务端进度
     fun localPage(bookId: String, total: Int): Int =
@@ -89,6 +101,9 @@ object Session {
     private const val KEY_SERIF = "serif_font"
     private const val KEY_THEME = "reader_theme"
     private const val KEY_INDENT = "reader_indent"
+    private const val KEY_MARGIN = "reader_margin"
+    private const val KEY_PARA = "reader_para"
+    private const val KEY_BRIGHTNESS = "reader_brightness"
 
     private const val KEY_TOKEN = "token"
     private const val KEY_USER_ID = "user_id"

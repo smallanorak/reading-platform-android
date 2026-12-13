@@ -42,35 +42,17 @@ private fun inputDialog(
 }
 
 /**
- * 游客点击需登录的操作时弹注册框；成功后回调。
+ * 游客点击需登录的操作时弹登录引导；登录成功后由调用方在 onResume 里重试。
+ * （原先是「设置昵称即注册」，1.7.1 起账号体系改为手机号+密码，统一走登录页）
  */
 fun promptRegister(activity: Activity, scope: CoroutineScope, onSuccess: () -> Unit) {
-    val input = inputDialog(activity, "设置昵称", "2-20 个字符，注册后可同步书架与笔记")
-    val wrapper = input.tag as FrameLayout
     MaterialAlertDialogBuilder(activity)
-        .setTitle("注册读书网")
-        .setMessage("当前为游客模式，设置昵称即可完成注册。")
-        .setView(wrapper)
+        .setTitle("登录后继续")
+        .setMessage("当前为游客模式，登录后可阅读完整章节、同步书架、书签与笔记。")
         .setNegativeButton("取消", null)
-        .setPositiveButton("注册") { _, _ ->
-            val nickname = input.text.toString().trim()
-            if (nickname.length < 2) {
-                activity.toast("昵称至少 2 个字符")
-                return@setPositiveButton
-            }
-            scope.launch {
-                try {
-                    val data = Api.register(nickname)
-                    if (data != null) {
-                        Session.saveLogin(data.token, data.userId, data.userType, data.nickname)
-                        Session.saveNickname(nickname)
-                        activity.toast("注册成功")
-                        onSuccess()
-                    }
-                } catch (e: Exception) {
-                    withContext(Dispatchers.Main) { activity.toast(e.message ?: "注册失败") }
-                }
-            }
+        .setPositiveButton("去登录 / 注册") { _, _ ->
+            LoginActivity.start(activity)
+            onSuccess()
         }
         .show()
 }

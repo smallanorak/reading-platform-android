@@ -90,7 +90,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:text="支持 EPUB / PDF，单个文件不超过 200MB"
+                            android:text="支持 EPUB / TXT，单个文件不超过 200MB（PDF 请先转成 EPUB）"
                             android:textColor="@color/text_tertiary"
                             android:textSize="12sp" />
                     </LinearLayout>

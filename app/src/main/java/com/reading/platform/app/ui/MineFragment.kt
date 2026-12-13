@@ -61,7 +61,7 @@ class MineFragment : Fragment() {
         } else {
             "注册用户（书架、笔记、下载已开启）"
         }
-        binding.btnRegister.text = if (Session.isGuest()) "注册 / 设置昵称" else "修改昵称"
+        binding.btnRegister.text = if (Session.isGuest()) "登录 / 注册账号" else "修改昵称"
     }
 
     private fun register() {
@@ -69,7 +69,8 @@ class MineFragment : Fragment() {
             editNickname()
             return
         }
-        promptRegister(requireActivity(), lifecycleScope) { refresh() }
+        // 手机号 + 密码登录，游客数据会在登录时自动并入
+        LoginActivity.start(requireContext())
     }
 
     private fun editNickname() {

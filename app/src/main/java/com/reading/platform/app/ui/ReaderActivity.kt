@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.os.Bundle
 import android.view.View
 import android.webkit.WebView
+import android.webkit.ConsoleMessage
+import android.webkit.WebChromeClient
 import android.webkit.WebViewClient
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
@@ -13,6 +15,7 @@ import com.reading.platform.app.data.ApiException
 import com.reading.platform.app.data.Chapter
 import com.reading.platform.app.data.Session
 import com.reading.platform.app.databinding.ActivityReaderBinding
+import com.reading.platform.app.reader.ReaderPaging
 import com.reading.platform.app.reader.ReaderSettingsDialog
 import com.reading.platform.app.reader.ReaderStyle
 import com.reading.platform.app.reader.ReaderTheme
@@ -37,6 +40,20 @@ class ReaderActivity : AppCompatActivity() {
     private var totalChapters = 0
     private var chapters: List<Chapter> = emptyList()
 
+    // 整屏分页状态：pageIndex 从 0 开始，pageCount 为当前章总页数
+    private var pageIndex = 0
+    private var pageCount = 1
+    private var pendingLastPage = false
+    private var barsVisible = true
+    private var downX = 0f
+    private var downY = 0f
+    private var downAt = 0L
+    /** 锁章时引导去登录，登录回来后自动重试当前章 */
+    private var pendingAuthRetry = false
+
+    /** 新章节刚加载完，分页需要从第 0 页重新初始化 */
+    private var freshChapter = true
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,8 +70,8 @@ class ReaderActivity : AppCompatActivity() {
 
         binding.tvChapterTitle.text = bookTitle
         binding.btnBack.setOnClickListener { finish() }
-        binding.btnPrev.setOnClickListener { loadChapter(chapterNo - 1) }
-        binding.btnNext.setOnClickListener { loadChapter(chapterNo + 1) }
+        binding.btnPrev.setOnClickListener { prevPage() }
+        binding.btnNext.setOnClickListener { nextPage() }
         binding.btnToc.setOnClickListener { showToc() }
         binding.btnBookmark.setOnClickListener { addBookmark() }
         binding.btnNote.setOnClickListener { addNote() }
@@ -63,8 +80,10 @@ class ReaderActivity : AppCompatActivity() {
         binding.webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
-            loadWithOverviewMode = true
-            useWideViewPort = true
+            // 关掉宽视口，让 CSS 像素宽度等于屏幕宽度，分页列宽才好算
+            loadWithOverviewMode = false
+            useWideViewPort = false
+            textZoom = 100
         }
         // 关闭 WebView 强制暗色反色，否则米黄底会被反成黑底白字（布局里另有 forceDarkAllowed=false）
         if (android.os.Build.VERSION.SDK_INT >= 33) {
@@ -76,6 +95,7 @@ class ReaderActivity : AppCompatActivity() {
                 applyStyle()
             }
         }
+        setupPageGestures()
 
         if (intent.getBooleanExtra(EXTRA_RESUME, false) && !Session.isGuest()) {
             lifecycleScope.launch {
@@ -87,6 +107,14 @@ class ReaderActivity : AppCompatActivity() {
             openCurrent()
         }
         loadToc()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (pendingAuthRetry && !Session.isGuest()) {
+            pendingAuthRetry = false
+            loadChapter(chapterNo)
+        }
     }
 
     private fun openCurrent() {
@@ -149,7 +177,7 @@ class ReaderActivity : AppCompatActivity() {
                     return@launch
                 }
                 if (content.locked || content.contentUrl.isNullOrBlank()) {
-                    promptRegister(this@ReaderActivity, lifecycleScope) { loadChapter(no) }
+                    promptRegister(this@ReaderActivity, lifecycleScope) { pendingAuthRetry = true }
                     return@launch
                 }
                 chapterNo = no
@@ -162,13 +190,17 @@ class ReaderActivity : AppCompatActivity() {
                     return@launch
                 }
                 binding.webView.loadUrl(url)
+                // 新章节：分页状态归零，上一章落最后一页的标记在这里消费
+                freshChapter = true
+                pageCount = 1
+                pageIndex = if (pendingLastPage) 0 else 0
                 binding.btnPrev.isEnabled = no > 1
                 binding.btnNext.isEnabled = totalChapters == 0 || no < totalChapters
                 updateProgressLabel()
                 saveProgress()
             } catch (e: ApiException) {
                 when (e.code) {
-                    40103 -> promptRegister(this@ReaderActivity, lifecycleScope) { loadChapter(no) }
+                    40103 -> promptRegister(this@ReaderActivity, lifecycleScope) { pendingAuthRetry = true }
                     40401 -> offerDownload(e.message)
                     else -> toast(e.message)
                 }
@@ -198,13 +230,16 @@ class ReaderActivity : AppCompatActivity() {
 
     private fun updateProgressLabel() {
         val total = if (totalChapters > 0) totalChapters else chapters.size
-        binding.tvProgress.text = if (total > 0) "$chapterNo / $total" else "第 $chapterNo 章"
+        binding.tvProgress.text = buildString {
+            if (total > 0) append("$chapterNo/$total 章") else append("第 $chapterNo 章")
+            if (pageCount > 1) append(" · ${pageIndex + 1}/$pageCount 页")
+        }
     }
 
     private fun applyStyle() {
         // 排版参数统一来自 ReaderTypography，跟本地阅读器保持完全一致的观感
         val t = ReaderTypography.fromSession()
-        binding.webView.evaluateJavascript(ReaderStyle.applyJs(t), null)
+        binding.webView.evaluateJavascript(ReaderStyle.applyJs(t, paged = true), null)
         binding.webView.setBackgroundColor(t.theme.bg)
         binding.root.setBackgroundColor(t.theme.bg)
         binding.topBar.setBackgroundColor(t.theme.barBg)
@@ -218,6 +253,131 @@ class ReaderActivity : AppCompatActivity() {
         window.statusBarColor = t.theme.barBg
         androidx.core.view.WindowCompat.getInsetsController(window, binding.root)
             .isAppearanceLightStatusBars = !t.theme.isNight
+        applyBrightness()
+        // 样式注入完成后立刻重排分页，字号/边距变化后页数与当前页都会修正
+        binding.webView.post {
+            setupPaging(keepPage = !freshChapter)
+            freshChapter = false
+        }
+    }
+
+    /** 初始化整屏分页，并恢复翻页位置 */
+    private fun setupPaging(keepPage: Boolean) {
+        val t = ReaderTypography.fromSession()
+        val density = resources.displayMetrics.density
+        // WebView 给的是物理像素，分页要按 CSS 像素算，否则列宽列高都不对；
+        // 用 getGlobalVisibleRect 而不是 width/height，避免被系统栏或底栏盖住的部分算进去，
+        // 否则最后一页会多排两行、被裁掉半行字
+        val rect = android.graphics.Rect()
+        binding.webView.getGlobalVisibleRect(rect)
+        val w = (rect.width() / density).toInt()
+        val h = (rect.height() / density).toInt()
+        if (w <= 0 || h <= 0) return
+        val previous = if (keepPage) pageIndex else 0
+        val js = if (keepPage) {
+            ReaderPaging.recountJs(t, w, h)
+        } else {
+            ReaderPaging.initJs(t, w, h)
+        }
+        binding.webView.evaluateJavascript(js) { raw ->
+            val count = raw?.trim()?.toIntOrNull() ?: 0
+            if (count > 0) {
+                pageCount = count
+            } else if (!keepPage) {
+                pageCount = 1
+            }
+            when {
+                pendingLastPage -> {
+                    pendingLastPage = false
+                    pageIndex = pageCount - 1
+                }
+                keepPage -> pageIndex = previous.coerceIn(0, pageCount - 1)
+                else -> pageIndex = 0
+            }
+            binding.webView.evaluateJavascript(ReaderPaging.gotoJs(pageIndex), null)
+            updateProgressLabel()
+        }
+    }
+
+    private fun nextPage() {
+        if (pageIndex < pageCount - 1) {
+            pageIndex++
+            binding.webView.evaluateJavascript(ReaderPaging.gotoJs(pageIndex), null)
+            updateProgressLabel()
+        } else {
+            loadChapter(chapterNo + 1)
+        }
+    }
+
+    private fun prevPage() {
+        if (pageIndex > 0) {
+            pageIndex--
+            binding.webView.evaluateJavascript(ReaderPaging.gotoJs(pageIndex), null)
+            updateProgressLabel()
+        } else {
+            // 回上一章时落在最后一页，衔接更自然
+            pendingLastPage = true
+            loadChapter(chapterNo - 1)
+        }
+    }
+
+    /**
+     * 点击与滑动翻页。返回 false 让 WebView 继续处理事件，长按选词、记笔记不受影响。
+     */
+    private fun setupPageGestures() {
+        binding.webView.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    downX = event.x
+                    downY = event.y
+                    downAt = System.currentTimeMillis()
+                }
+
+                android.view.MotionEvent.ACTION_UP -> {
+                    val dx = event.x - downX
+                    val dy = event.y - downY
+                    val elapsed = System.currentTimeMillis() - downAt
+                    val density = resources.displayMetrics.density
+                    val swipe = dp(48, density)
+                    val tap = dp(10, density)
+                    if (kotlin.math.abs(dx) > swipe && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5) {
+                        if (dx < 0) nextPage() else prevPage()
+                    } else if (elapsed < 300 && kotlin.math.abs(dx) < tap && kotlin.math.abs(dy) < tap) {
+                        val zone = binding.webView.width / 3f
+                        when {
+                            event.x < zone -> prevPage()
+                            event.x > zone * 2 -> nextPage()
+                            else -> toggleBars()
+                        }
+                    }
+                }
+            }
+            false
+        }
+    }
+
+    private fun dp(value: Int, density: Float) = (value * density).toInt()
+
+    /** 点中间区域收起/展开上下栏，正文区域变大连贯 */
+    private fun toggleBars() {
+        barsVisible = !barsVisible
+        val visibility = if (barsVisible) View.VISIBLE else View.GONE
+        binding.topBar.visibility = visibility
+        binding.bottomBar.visibility = visibility
+        if (barsVisible) {
+            binding.webView.post { setupPaging(keepPage = true) }
+        }
+    }
+
+    private fun applyBrightness() {
+        val saved = Session.brightness()
+        window.attributes = window.attributes.apply {
+            screenBrightness = if (saved < 0f) {
+                android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            } else {
+                saved.coerceIn(0.2f, 1f)
+            }
+        }
     }
 
     private fun saveProgress() {
@@ -361,3 +521,12 @@ class ReaderActivity : AppCompatActivity() {
         super.onDestroy()
     }
 }
+
+
+
+
+
+
+
+
+

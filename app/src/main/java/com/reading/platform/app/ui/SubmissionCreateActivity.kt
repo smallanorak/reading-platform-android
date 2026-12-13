@@ -96,8 +96,8 @@ class SubmissionCreateActivity : AppCompatActivity() {
     private fun onFilePicked(uri: Uri) {
         val name = queryName(uri) ?: "book"
         val ext = name.substringAfterLast('.', "").lowercase()
-        if (ext != "epub" && ext != "pdf") {
-            toast("仅支持 EPUB / PDF 格式")
+        if (ext != "epub" && ext != "txt") {
+            toast("只支持 EPUB / TXT，PDF 请先转成 EPUB 再上传")
             return
         }
         val size = querySize(uri)

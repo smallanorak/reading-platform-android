@@ -19,3 +19,4 @@ captures/
 build-debug*.log
 dist/
 
+build-apk.log

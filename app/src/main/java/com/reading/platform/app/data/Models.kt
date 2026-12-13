@@ -162,3 +162,31 @@ data class RatingSummary(
     val avg: Float = 0f,
     val count: Int = 0
 )
+
+/** 投稿临时上传结果 */
+data class TempUpload(
+    val fileKey: String = "",
+    val fileName: String? = null,
+    val fileSize: Long? = null,
+    val format: String? = null,
+    val fileHash: String? = null
+)
+
+/** 投稿列表项 */
+data class SubmissionItem(
+    val id: String = "",
+    val title: String = "",
+    val author: String = "",
+    val categoryId: String? = null,
+    val categoryName: String? = null,
+    val format: String? = null,
+    val fileSize: Long = 0,
+    val wordCount: Int = 0,
+    val chapterCount: Int = 0,
+    val status: String = "",
+    val statusName: String = "",
+    val rejectReason: String? = null,
+    val bookId: String? = null,
+    val createdAt: String? = null,
+    val updatedAt: String? = null
+)

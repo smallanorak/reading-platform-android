@@ -28,6 +28,9 @@ class MineFragment : Fragment() {
         binding.btnMyReviews.setOnClickListener {
             startActivity(android.content.Intent(requireContext(), MyReviewsActivity::class.java))
         }
+        binding.btnMySubmissions.setOnClickListener {
+            startActivity(android.content.Intent(requireContext(), SubmissionsActivity::class.java))
+        }
         binding.btnAbout.setOnClickListener { showAbout() }
         binding.tvDevice.text = "设备标识：${Session.deviceId()?.takeLast(8) ?: "-"}"
         binding.tvServer.text = "服务地址：${BuildConfig.API_BASE}"

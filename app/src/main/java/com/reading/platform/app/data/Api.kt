@@ -6,6 +6,7 @@ import com.reading.platform.app.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -134,6 +135,82 @@ object Api {
 
     suspend fun deleteReview(id: String) {
         call<Any>("DELETE", "/app/reviews/$id", null, Any::class.java)
+    }
+
+    // ---------- 用户投稿 ----------
+
+    private val uploadClient = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(120, TimeUnit.SECONDS)
+        .writeTimeout(300, TimeUnit.SECONDS)
+        .build()
+
+    /**
+     * 上传投稿文件（multipart），返回临时 fileKey。大文件走独立超时的 client。
+     */
+    suspend fun uploadSubmissionFile(fileName: String, bytes: ByteArray): TempUpload? =
+        withContext(Dispatchers.IO) {
+            val body = MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("file", fileName, bytes.toRequestBody("application/octet-stream".toMediaType()))
+                .build()
+            val builder = Request.Builder().url(baseUrl + "/app/submissions/upload").post(body)
+            Session.token()?.let { builder.header("Authorization", "Bearer $it") }
+            uploadClient.newCall(builder.build()).execute().use { resp ->
+                val text = resp.body?.string().orEmpty()
+                if (text.isBlank()) throw ApiException(resp.code, "HTTP ${resp.code}")
+                val env: Envelope<TempUpload> = gson.fromJson(text, envelopeType(TempUpload::class.java))
+                if (env == null) throw ApiException(resp.code, "响应解析失败")
+                if (env.code != 0) throw ApiException(env.code, env.message ?: "上传失败")
+                env.data
+            }
+        }
+
+    suspend fun createSubmission(
+        fileKey: String,
+        title: String,
+        author: String,
+        categoryId: String,
+        summary: String?,
+        contact: String?
+    ): String? = call("POST", "/app/submissions", mapOf(
+        "fileKey" to fileKey,
+        "title" to title,
+        "author" to author,
+        "categoryId" to categoryId,
+        "summary" to summary,
+        "contact" to contact,
+        "copyrightOk" to true
+    ), String::class.java)
+
+    suspend fun mySubmissions(page: Int = 1, size: Int = 20): PageData<SubmissionItem>? = call(
+        "GET", "/app/submissions/mine?page=$page&size=$size", null,
+        TypeToken.getParameterized(PageData::class.java, SubmissionItem::class.java).type
+    )
+
+    suspend fun submissionDetail(id: String): SubmissionItem? =
+        call("GET", "/app/submissions/$id", null, SubmissionItem::class.java)
+
+    suspend fun resubmitSubmission(
+        id: String,
+        fileKey: String,
+        title: String,
+        author: String,
+        categoryId: String,
+        summary: String?,
+        contact: String?
+    ): String? = call("PUT", "/app/submissions/$id/resubmit", mapOf(
+        "fileKey" to fileKey,
+        "title" to title,
+        "author" to author,
+        "categoryId" to categoryId,
+        "summary" to summary,
+        "contact" to contact,
+        "copyrightOk" to true
+    ), String::class.java)
+
+    suspend fun cancelSubmission(id: String) {
+        call<Any>("DELETE", "/app/submissions/$id", null, Any::class.java)
     }
 
     // ---------- 个人书库 ----------

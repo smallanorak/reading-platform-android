@@ -137,6 +137,26 @@ object Api {
         call<Any>("DELETE", "/app/reviews/$id", null, Any::class.java)
     }
 
+    // ---------- 内容举报 ----------
+
+    suspend fun report(targetType: String, targetId: String, reasonType: String, reason: String? = null) {
+        call<Any>(
+            "POST", "/app/reports",
+            mapOf("targetType" to targetType, "targetId" to targetId,
+                "reasonType" to reasonType, "reason" to reason),
+            Any::class.java
+        )
+    }
+
+    suspend fun reportChapter(storyId: String, chapterNo: Int, reasonType: String, reason: String? = null) {
+        call<Any>(
+            "POST", "/app/reports/chapter",
+            mapOf("storyId" to storyId, "chapterNo" to chapterNo,
+                "reasonType" to reasonType, "reason" to reason),
+            Any::class.java
+        )
+    }
+
     // ---------- 用户投稿 ----------
 
     private val uploadClient = OkHttpClient.Builder()

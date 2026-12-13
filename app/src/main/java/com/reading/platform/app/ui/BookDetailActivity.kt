@@ -46,12 +46,15 @@ class BookDetailActivity : AppCompatActivity() {
         binding.btnShelf.setOnClickListener { toggleShelf(bookId) }
         binding.btnDownload.setOnClickListener { download(bookId) }
         binding.btnWriteReview.setOnClickListener { writeReview(bookId) }
-        binding.tvAllReviews.setOnClickListener {
+        val openReviews = View.OnClickListener {
             startActivity(Intent(this, ReviewsActivity::class.java).apply {
                 putExtra(ReviewsActivity.EXTRA_BOOK_ID, bookId)
                 putExtra(ReviewsActivity.EXTRA_BOOK_TITLE, detail?.title)
             })
         }
+        binding.tvAllReviews.setOnClickListener(openReviews)
+        // 评分行也可点，避免书评条数少时进不去书评页
+        binding.tvRating.setOnClickListener(openReviews)
 
         load(bookId)
         loadReviews(bookId)
@@ -139,6 +142,13 @@ class BookDetailActivity : AppCompatActivity() {
         binding.tvBook.visibility = View.GONE
         binding.btnDelete.visibility = if (review.mine) View.VISIBLE else View.GONE
         binding.btnDelete.setOnClickListener { deleteReview(review.id) }
+        // 详情页也支持长按举报：书评不足一屏时「查看全部」不显示，不能让举报入口消失
+        if (!review.mine) {
+            binding.root.setOnLongClickListener {
+                ReportDialogs.reportReview(this, review.id)
+                true
+            }
+        }
         return binding.root
     }
 

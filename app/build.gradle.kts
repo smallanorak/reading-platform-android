@@ -11,12 +11,12 @@ android {
         applicationId = "com.reading.platform.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.3.0"
+        versionCode = 6
+        versionName = "1.4.0"
 
         // 线上服务地址；用 -PapiBase=... 可在打包时覆盖
         val apiBase = (project.findProperty("apiBase") as String?)
-            ?: "http://www.nohub.site/reading/api"
+            ?: "https://www.nohub.site/reading/api"
         buildConfigField("String", "API_BASE", "\"$apiBase\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

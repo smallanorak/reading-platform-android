@@ -43,9 +43,23 @@ class BookAdapter(private val onClick: (BookItem) -> Unit) :
         holder.binding.tvTitle.text = book.title
         holder.binding.tvAuthor.text = book.author
         holder.binding.root.setOnClickListener { onClick(book) }
-        holder.binding.ivCover.load(Api.absolute(book.coverUrl)) {
-            placeholder(R.drawable.ic_cover_placeholder)
-            error(R.drawable.ic_cover_placeholder)
+        val cover = Api.absolute(book.coverUrl)
+        if (cover.isNullOrBlank()) {
+            // 导入书籍没有封面：按书名取稳定的深色渐变 + 首字，避免整屏同色灰块
+            holder.binding.ivCover.setImageDrawable(null)
+            holder.binding.coverBox.background = coverPlaceholder(
+                book.title.orEmpty(), holder.binding.root.resources.displayMetrics.density
+            )
+            holder.binding.tvInitial.text = book.title?.take(1).orEmpty()
+            holder.binding.tvInitial.visibility = android.view.View.VISIBLE
+            holder.binding.ivCover.contentDescription = book.title
+        } else {
+            holder.binding.coverBox.setBackgroundResource(R.drawable.bg_cover)
+            holder.binding.tvInitial.visibility = android.view.View.GONE
+            holder.binding.ivCover.load(cover) {
+                placeholder(R.drawable.ic_cover_placeholder)
+                error(R.drawable.ic_cover_placeholder)
+            }
         }
     }
 
@@ -82,9 +96,20 @@ class ShelfAdapter(
         } else {
             "已读 ${String.format("%.1f", pct)}% · 第 ${item.lastChapterNo ?: 1} 章"
         }
-        holder.binding.ivCover.load(Api.absolute(item.coverUrl)) {
-            placeholder(R.drawable.ic_cover_placeholder)
-            error(R.drawable.ic_cover_placeholder)
+        val coverUrl = Api.absolute(item.coverUrl)
+        if (coverUrl.isNullOrBlank()) {
+            holder.binding.ivCover.setImageDrawable(null)
+            holder.binding.coverBox.background = coverPlaceholder(
+                item.title.orEmpty(), holder.binding.root.resources.displayMetrics.density
+            )
+            holder.binding.tvInitial.text = item.title?.take(1).orEmpty()
+            holder.binding.tvInitial.visibility = android.view.View.VISIBLE
+        } else {
+            holder.binding.tvInitial.visibility = android.view.View.GONE
+            holder.binding.ivCover.load(coverUrl) {
+                placeholder(R.drawable.ic_cover_placeholder)
+                error(R.drawable.ic_cover_placeholder)
+            }
         }
         holder.binding.btnContinue.setOnClickListener { onOpen(item) }
         holder.binding.root.setOnClickListener { onOpen(item) }

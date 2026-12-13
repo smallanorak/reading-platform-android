@@ -81,3 +81,22 @@ fun AlertDialog.Builder.simpleList(title: String, items: List<String>, onClick: 
     setNegativeButton("关闭", null)
     show()
 }
+
+/**
+ * 无封面书籍的占位封面：按书名稳定取深色渐变 + 圆角，保证白字对比度。
+ */
+fun coverPlaceholder(seed: String, density: Float): android.graphics.drawable.GradientDrawable {
+    val palette = arrayOf(
+        intArrayOf(0xFF23405E.toInt(), 0xFF4A7196.toInt()),
+        intArrayOf(0xFF3E3A52.toInt(), 0xFF6C6288.toInt()),
+        intArrayOf(0xFF2F4A3E.toInt(), 0xFF527A62.toInt()),
+        intArrayOf(0xFF53372C.toInt(), 0xFF8A5E44.toInt()),
+        intArrayOf(0xFF3D4A55.toInt(), 0xFF647C88.toInt()),
+        intArrayOf(0xFF4B2F3E.toInt(), 0xFF7D5069.toInt())
+    )
+    val hash = seed.hashCode().let { if (it == Int.MIN_VALUE) 0 else Math.abs(it) }
+    val pair = palette[hash % palette.size]
+    return android.graphics.drawable.GradientDrawable(
+        android.graphics.drawable.GradientDrawable.Orientation.TL_BR, pair
+    ).apply { cornerRadius = 8 * density }
+}

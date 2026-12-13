@@ -52,6 +52,15 @@ object Session {
     fun setFontSize(size: Int) = sp.edit().putInt(KEY_FONT, size).apply()
     fun nightMode(): Boolean = sp.getBoolean(KEY_NIGHT, false)
     fun setNightMode(on: Boolean) = sp.edit().putBoolean(KEY_NIGHT, on).apply()
+    // 行距倍率，默认 1.8
+    fun lineHeight(): Float = sp.getFloat(KEY_LINE, 1.8f)
+    fun setLineHeight(v: Float) = sp.edit().putFloat(KEY_LINE, v).apply()
+    // 正文是否用衬线（宋体）字体
+    fun serifFont(): Boolean = sp.getBoolean(KEY_SERIF, false)
+    fun setSerifFont(on: Boolean) = sp.edit().putBoolean(KEY_SERIF, on).apply()
+
+    private const val KEY_LINE = "line_height"
+    private const val KEY_SERIF = "serif_font"
 
     private const val KEY_TOKEN = "token"
     private const val KEY_USER_ID = "user_id"

@@ -11,10 +11,23 @@
         android:layout_height="0dp"
         android:layout_weight="1" />
 
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/divider" />
+
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/bottomNav"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/white"
+        android:background="@color/surface"
+        app:backgroundTint="@color/surface"
+        app:elevation="0dp"
+        app:itemActiveIndicatorStyle="@style/Widget.Reading.NavIndicator"
+        app:itemIconTint="@color/nav_item"
+        app:itemTextAppearanceActive="@style/Text.Reading.NavActive"
+        app:itemTextAppearanceInactive="@style/Text.Reading.NavInactive"
+        app:itemTextColor="@color/nav_item"
+        app:labelVisibilityMode="labeled"
         app:menu="@menu/bottom_nav" />
 </LinearLayout>

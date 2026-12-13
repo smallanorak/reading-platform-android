@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -24,12 +26,24 @@ android {
 
     signingConfigs {
         create("release") {
-            val store = rootProject.file("keystore/reading-release.jks")
-            if (store.exists()) {
+            // 签名信息不写进仓库：优先读 local.properties（本地开发），其次读环境变量（CI）
+            val props = Properties().apply {
+                val f = rootProject.file("local.properties")
+                if (f.exists()) f.inputStream().use { load(it) }
+            }
+            fun conf(key: String, env: String): String? =
+                props.getProperty(key) ?: System.getenv(env)
+            val storePath = conf("RELEASE_STORE_FILE", "RELEASE_STORE_FILE")
+                ?: "keystore/reading-release.jks"
+            val store = rootProject.file(storePath)
+            val storePwd = conf("RELEASE_STORE_PASSWORD", "RELEASE_STORE_PASSWORD")
+            val alias = conf("RELEASE_KEY_ALIAS", "RELEASE_KEY_ALIAS")
+            val keyPwd = conf("RELEASE_KEY_PASSWORD", "RELEASE_KEY_PASSWORD")
+            if (store.exists() && storePwd != null && alias != null && keyPwd != null) {
                 storeFile = store
-                storePassword = "Reading@2026"
-                keyAlias = "reading"
-                keyPassword = "Reading@2026"
+                storePassword = storePwd
+                keyAlias = alias
+                keyPassword = keyPwd
             }
         }
     }
@@ -43,7 +57,8 @@ android {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            if (rootProject.file("keystore/reading-release.jks").exists()) {
+            // 只有拿到完整签名配置才签名，否则留给 assembleRelease 输出未签名包
+            if (signingConfigs.getByName("release").storeFile != null) {
                 signingConfig = signingConfigs.getByName("release")
             }
         }

@@ -107,7 +107,28 @@ class ReaderActivity : AppCompatActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        val previousBook = bookId
         parseDeepLink(intent)
+        if (bookId != previousBook) {
+            // 深链切到另一本书：章节列表与总数都变了，先清干净再加载
+            chapterNo = 1
+            totalChapters = 0
+            chapters = emptyList()
+            binding.tvChapterTitle.text = bookTitle
+            binding.webView.loadUrl("about:blank")
+            lifecycleScope.launch {
+                chapters = runCatching { Api.chapters(bookId) }.getOrNull().orEmpty()
+                if (totalChapters == 0) {
+                    totalChapters = chapters.size
+                }
+                if (chapters.isEmpty()) {
+                    toast("这本书暂无可阅读章节，请去详情页下载")
+                    return@launch
+                }
+                loadChapter(chapterNo)
+            }
+            return
+        }
         loadChapter(chapterNo)
     }
 

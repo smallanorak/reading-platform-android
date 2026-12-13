@@ -4,6 +4,7 @@ import android.app.Activity
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
@@ -166,8 +167,9 @@ object ReaderSettingsDialog {
                 content?.setBackgroundColor(barBg)
                 fun tint(v: View?) {
                     when (v) {
-                        is MaterialSwitch, is TextView -> (v as TextView).setTextColor(fg)
-                        is LinearLayout -> for (i in 0 until v.childCount) tint(v.getChildAt(i))
+                        null -> Unit
+                        is TextView -> v.setTextColor(fg)
+                        is ViewGroup -> for (i in 0 until v.childCount) tint(v.getChildAt(i))
                     }
                 }
                 tint(content)

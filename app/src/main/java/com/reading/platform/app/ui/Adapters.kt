@@ -371,6 +371,9 @@ class ReviewAdapter(
     /** 可选：点击整条书评的回调（我的书评用于跳回书籍详情） */
     var onClick: ((ReviewItem) -> Unit)? = null
 
+    /** 可选：长按整条书评的回调（书评页用于举报） */
+    var onLongClick: ((ReviewItem) -> Unit)? = null
+
     fun submit(list: List<ReviewItem>) {
         items.clear()
         items.addAll(list)
@@ -407,6 +410,10 @@ class ReviewAdapter(
         b.btnDelete.visibility = if (item.mine) View.VISIBLE else View.GONE
         b.btnDelete.setOnClickListener { onDelete(item) }
         b.root.setOnClickListener { onClick?.invoke(item) }
+        b.root.setOnLongClickListener {
+            onLongClick?.invoke(item)
+            onLongClick != null
+        }
     }
 
     private fun formatTime(raw: String?): String {

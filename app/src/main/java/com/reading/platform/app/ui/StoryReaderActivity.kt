@@ -40,6 +40,14 @@ class StoryReaderActivity : AppCompatActivity() {
         binding.btnNext.setOnClickListener {
             load(binding.btnNext.tag as? Int ?: return@setOnClickListener)
         }
+
+        // 长按正文举报本章：不加入常驻按钮，避免干扰阅读
+        binding.tvContent.setOnLongClickListener {
+            if (storyId.isNotBlank()) {
+                ReportDialogs.reportChapter(this, storyId, chapterNo)
+            }
+            true
+        }
     }
 
     override fun onResume() {

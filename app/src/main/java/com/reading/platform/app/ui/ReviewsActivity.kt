@@ -48,6 +48,13 @@ class ReviewsActivity : AppCompatActivity() {
             }
         })
         load(reset = true)
+        adapter.onLongClick = { item ->
+            if (item.mine) {
+                toast("这是你自己的书评")
+            } else {
+                ReportDialogs.reportReview(this, item.id)
+            }
+        }
     }
 
     private fun load(reset: Boolean) {

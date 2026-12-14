@@ -16,10 +16,13 @@ import com.reading.platform.app.data.Chapter
 import com.reading.platform.app.data.Session
 import com.reading.platform.app.databinding.ActivityReaderBinding
 import com.reading.platform.app.reader.ReaderPaging
+import com.reading.platform.app.reader.ReaderPosition
 import com.reading.platform.app.reader.ReaderSettingsDialog
 import com.reading.platform.app.reader.ReaderStyle
 import com.reading.platform.app.reader.ReaderTheme
 import com.reading.platform.app.reader.ReaderTypography
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONTokener
 
@@ -43,6 +46,12 @@ class ReaderActivity : AppCompatActivity() {
     // 整屏分页状态：pageIndex 从 0 开始，pageCount 为当前章总页数
     private var pageIndex = 0
     private var pageCount = 1
+    /** 最近一次分页用的 CSS 像素页宽，用来把页码换算成章内偏移（页码 × 页宽） */
+    private var pageWidthCss = 0
+    /** 待恢复的章内偏移，>=0 时下一轮分页按它定位页码，用完置 -1 */
+    private var resumeOffset = -1
+    /** 进度上报防抖，翻页时不至于每翻一页就发一次请求 */
+    private var saveJob: Job? = null
     private var pendingLastPage = false
     private var barsVisible = true
     private var downX = 0f
@@ -97,10 +106,34 @@ class ReaderActivity : AppCompatActivity() {
         }
         setupPageGestures()
 
-        if (intent.getBooleanExtra(EXTRA_RESUME, false) && !Session.isGuest()) {
+        if (intent.getBooleanExtra(EXTRA_RESUME, false)) {
+            // 继续阅读：章节 + 章内页码都要恢复，缺一个就会「回到这一章的第 1 页」
             lifecycleScope.launch {
-                val p = runCatching { Api.progress(bookId) }.getOrNull()
-                chapterNo = p?.chapterNo ?: chapterNo
+                val remote = if (Session.isGuest() || bookId.isBlank()) {
+                    null
+                } else {
+                    runCatching { Api.progress(bookId) }.getOrNull()
+                }
+                val localChapter = Session.readerChapter(bookId)
+                val localOffset = Session.readerOffset(bookId)
+                val remoteChapter = remote?.chapterNo ?: 0
+                when {
+                    // 本地记的章节更靠后，说明上一次进度还没同步到服务端，以本地为准
+                    localChapter > remoteChapter -> {
+                        chapterNo = localChapter
+                        resumeOffset = localOffset
+                    }
+
+                    remoteChapter > 0 -> {
+                        chapterNo = remoteChapter
+                        resumeOffset = parsePositionOffset(remote?.position, remoteChapter)
+                    }
+
+                    localChapter > 0 -> {
+                        chapterNo = localChapter
+                        resumeOffset = localOffset
+                    }
+                }
                 openCurrent()
             }
         } else {
@@ -108,6 +141,13 @@ class ReaderActivity : AppCompatActivity() {
         }
         loadToc()
     }
+
+    /**
+     * 解析服务端 position 里的章内偏移，格式 c{chapterNo}#o{offsetCssPx}。
+     * 章节号对不上或格式不认识时返回 -1，交给分页逻辑回到第 1 页。
+     */
+    private fun parsePositionOffset(position: String?, chapter: Int): Int =
+        ReaderPosition.parseOffset(position, chapter)
 
     override fun onResume() {
         super.onResume()
@@ -197,7 +237,8 @@ class ReaderActivity : AppCompatActivity() {
                 binding.btnPrev.isEnabled = no > 1
                 binding.btnNext.isEnabled = totalChapters == 0 || no < totalChapters
                 updateProgressLabel()
-                saveProgress()
+                // 真实页码要等分页算完才知道，这里只做一次延迟上报，setupPaging 里会覆盖成准确值
+                scheduleSaveProgress()
             } catch (e: ApiException) {
                 when (e.code) {
                     40103 -> promptRegister(this@ReaderActivity, lifecycleScope) { pendingAuthRetry = true }
@@ -273,6 +314,7 @@ class ReaderActivity : AppCompatActivity() {
         val w = (rect.width() / density).toInt()
         val h = (rect.height() / density).toInt()
         if (w <= 0 || h <= 0) return
+        pageWidthCss = w
         val previous = if (keepPage) pageIndex else 0
         val js = if (keepPage) {
             ReaderPaging.recountJs(t, w, h)
@@ -292,10 +334,17 @@ class ReaderActivity : AppCompatActivity() {
                     pageIndex = pageCount - 1
                 }
                 keepPage -> pageIndex = previous.coerceIn(0, pageCount - 1)
+                resumeOffset >= 0 -> {
+                    // 章内偏移换算回页码：偏移就是「第几页 × 页宽」，字号/换行变化后也能近似落回原位
+                    pageIndex = ReaderPosition.pageOf(resumeOffset, w, pageCount)
+                    resumeOffset = -1
+                }
                 else -> pageIndex = 0
             }
             binding.webView.evaluateJavascript(ReaderPaging.gotoJs(pageIndex), null)
             updateProgressLabel()
+            // 分页完成才知道总页数，此时的页码才是准确进度
+            scheduleSaveProgress()
         }
     }
 
@@ -304,6 +353,7 @@ class ReaderActivity : AppCompatActivity() {
             pageIndex++
             binding.webView.evaluateJavascript(ReaderPaging.gotoJs(pageIndex), null)
             updateProgressLabel()
+            scheduleSaveProgress()
         } else {
             loadChapter(chapterNo + 1)
         }
@@ -314,6 +364,7 @@ class ReaderActivity : AppCompatActivity() {
             pageIndex--
             binding.webView.evaluateJavascript(ReaderPaging.gotoJs(pageIndex), null)
             updateProgressLabel()
+            scheduleSaveProgress()
         } else {
             // 回上一章时落在最后一页，衔接更自然
             pendingLastPage = true
@@ -380,13 +431,29 @@ class ReaderActivity : AppCompatActivity() {
         }
     }
 
+    /** 翻页时把进度落库延迟一下，连续翻页只发最后一次 */
+    private fun scheduleSaveProgress() {
+        saveJob?.cancel()
+        saveJob = lifecycleScope.launch {
+            delay(600)
+            saveProgress()
+        }
+    }
+
+    /**
+     * 进度上报：position 记 c{章节}#o{章内像素偏移}，偏移 = 当前页码 × 页宽，
+     * 恢复时再除以页宽换算回页码。之前固定写 o0，才导致「继续阅读」总是回到这一章第 1 页。
+     */
     private fun saveProgress() {
+        if (bookId.isBlank()) return
+        val offset = ReaderPosition.offsetOf(pageIndex, pageWidthCss)
+        Session.setReaderProgress(bookId, chapterNo, offset)
         if (Session.isGuest()) return
         val total = if (totalChapters > 0) totalChapters else chapters.size
-        val pct = if (total > 0) ((chapterNo - 1).toDouble() / total * 100).coerceIn(0.0, 100.0) else 0.0
+        val pct = ReaderPosition.percent(chapterNo, pageIndex, pageCount, total)
         lifecycleScope.launch {
             runCatching {
-                Api.saveProgress(bookId, chapterNo, "c$chapterNo#o0", pct)
+                Api.saveProgress(bookId, chapterNo, ReaderPosition.format(chapterNo, offset), pct)
             }
         }
     }
@@ -413,6 +480,8 @@ class ReaderActivity : AppCompatActivity() {
             .setTitle("目录")
             .setItems(labels.toTypedArray()) { _, which ->
                 val target = chapters[which]
+                // 目录是主动跳章，不要拿上次的章内偏移去定位
+                resumeOffset = -1
                 if (target.locked) {
                     promptRegister(this, lifecycleScope) { loadChapter(target.chapterNo) }
                 } else {
@@ -513,6 +582,7 @@ class ReaderActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        saveJob?.cancel()
         saveProgress()
     }
 

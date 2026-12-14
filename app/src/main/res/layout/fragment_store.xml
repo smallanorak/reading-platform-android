@@ -96,6 +96,29 @@
             android:paddingStart="14dp"
             android:paddingEnd="14dp"
             app:chipSpacingHorizontal="8dp"
+            app:selectionRequired="true"
+            app:singleLine="true"
+            app:singleSelection="true" />
+    </HorizontalScrollView>
+
+    <!-- 二级分类：选中带子分类的一级分类后出现，解决「点父分类看不到子分类书」 -->
+    <HorizontalScrollView
+        android:id="@+id/scrollChildCategory"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/surface"
+        android:paddingBottom="8dp"
+        android:scrollbars="none"
+        android:visibility="gone">
+
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/chipGroupChild"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="22dp"
+            android:paddingEnd="14dp"
+            app:chipSpacingHorizontal="8dp"
+            app:selectionRequired="true"
             app:singleLine="true"
             app:singleSelection="true" />
     </HorizontalScrollView>

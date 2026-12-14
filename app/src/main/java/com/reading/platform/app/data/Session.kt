@@ -97,6 +97,22 @@ object Session {
 
     fun setLocalOffset(bookId: String, offset: Int) = sp.edit().putInt("local_offset_$bookId", offset).apply()
 
+    // ---- 在线书阅读进度本地副本 ----
+    // 服务端进度是主数据，但游客没有服务端进度、弱网时接口也可能失败，
+    // 这里再存一份本机记录，保证「继续阅读」一定能落到上次的位置。
+    // offset 是章内 CSS 像素偏移，等于 pageIndex * 页宽，恢复时再除以当前页宽换算回页码。
+    fun readerChapter(bookId: String): Int = sp.getInt("reader_chapter_$bookId", 0)
+
+    fun readerOffset(bookId: String): Int = sp.getInt("reader_offset_$bookId", 0)
+
+    fun setReaderProgress(bookId: String, chapterNo: Int, offset: Int) {
+        if (bookId.isBlank()) return
+        sp.edit()
+            .putInt("reader_chapter_$bookId", chapterNo)
+            .putInt("reader_offset_$bookId", offset.coerceAtLeast(0))
+            .apply()
+    }
+
     private const val KEY_LINE = "line_height"
     private const val KEY_SERIF = "serif_font"
     private const val KEY_THEME = "reader_theme"

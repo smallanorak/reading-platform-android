@@ -164,6 +164,8 @@ class StoreFragment : Fragment() {
         categories.forEach { node ->
             addChip(binding.chipGroup, node.name, node.id == rootId) {
                 rootId = node.id
+                // 先落选中态再画二级行，否则「全部」和子分类的高亮会沿用上一个分类
+                categoryId = node.id
                 // 一级分类直接查全部（服务端会把子分类的书一起算进来）
                 renderChildChips(node)
                 selectCategory(node.id)

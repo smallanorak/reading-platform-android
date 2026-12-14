@@ -14,6 +14,7 @@ import com.google.android.material.chip.Chip
 import com.reading.platform.app.R
 import com.reading.platform.app.data.Api
 import com.reading.platform.app.data.BookItem
+import com.reading.platform.app.data.CategoryNode
 import com.reading.platform.app.data.Session
 import com.reading.platform.app.data.ShelfItem
 import com.reading.platform.app.databinding.FragmentStoreBinding
@@ -28,11 +29,14 @@ class StoreFragment : Fragment() {
         StoreHeaderAdapter(
             onBook = { openDetail(it) },
             onContinue = { continueReading(it) },
-            onCategory = { id, _ -> selectCategory(id) }
+            onCategory = { id, _ -> openCategory(id) }
         )
     }
     private var keyword: String? = null
     private var categoryId: String? = null
+    /** 当前选中的一级分类，用来决定二级分类行显示哪些子分类 */
+    private var rootId: String? = null
+    private var categories: List<CategoryNode> = emptyList()
     private var page = 1
     private var hasMore = false
     private var loading = false
@@ -83,15 +87,33 @@ class StoreFragment : Fragment() {
     private fun search() {
         keyword = binding.etSearch.text?.toString()?.trim().takeUnless { it.isNullOrEmpty() }
         categoryId = null
+        rootId = null
+        resetCategoryChips()
         load(reset = true)
     }
 
-    private fun selectCategory(id: String) {
+    private fun selectCategory(id: String?) {
         categoryId = id
         keyword = null
         binding.etSearch.setText("")
         binding.rvBooks.scrollToPosition(0)
         load(reset = true)
+    }
+
+    private fun resetCategoryChips() {
+        // 搜索等场景把分类清空：重画一级分类为「全部」，并收起二级分类行
+        renderRootChips()
+        binding.scrollChildCategory.visibility = View.GONE
+    }
+
+    /** 首页分区标题点进来：同步一级分类选中态与二级分类行 */
+    private fun openCategory(id: String?) {
+        rootId = id
+        categoryId = id
+        renderRootChips()
+        val node = categories.firstOrNull { it.id == id }
+        if (node != null) renderChildChips(node) else binding.scrollChildCategory.visibility = View.GONE
+        selectCategory(id)
     }
 
     private fun refreshHeader() {
@@ -126,25 +148,58 @@ class StoreFragment : Fragment() {
 
     private fun loadCategories() {
         lifecycleScope.launch {
-            try {
-                val tree = Api.categories().orEmpty()
-                binding.chipGroup.removeAllViews()
-                addChip("全部", null)
-                tree.filter { it.parentId == "0" || it.parentId.isEmpty() }.forEach { node ->
-                    addChip(node.name, node.id)
-                }
-            } catch (_: Exception) {
-                // 分类失败不阻塞书城
+            categories = runCatching { Api.categories() }.getOrNull().orEmpty()
+            renderRootChips()
+        }
+    }
+
+    private fun renderRootChips() {
+        binding.chipGroup.removeAllViews()
+        addChip(binding.chipGroup, "全部", categoryId == null && rootId == null) {
+            rootId = null
+            categoryId = null
+            binding.scrollChildCategory.visibility = View.GONE
+            selectCategory(null)
+        }
+        categories.forEach { node ->
+            addChip(binding.chipGroup, node.name, node.id == rootId) {
+                rootId = node.id
+                // 一级分类直接查全部（服务端会把子分类的书一起算进来）
+                renderChildChips(node)
+                selectCategory(node.id)
             }
         }
     }
 
-    private fun addChip(label: String, id: String?) {
+    /** 二级分类行：子分类为空就不显示，避免占一行空白 */
+    private fun renderChildChips(root: CategoryNode) {
+        binding.chipGroupChild.removeAllViews()
+        if (root.children.isEmpty()) {
+            binding.scrollChildCategory.visibility = View.GONE
+            return
+        }
+        binding.scrollChildCategory.visibility = View.VISIBLE
+        addChip(binding.chipGroupChild, "全部", categoryId == root.id) {
+            selectCategory(root.id)
+        }
+        root.children.forEach { child ->
+            addChip(binding.chipGroupChild, child.name, child.id == categoryId) {
+                selectCategory(child.id)
+            }
+        }
+    }
+
+    private fun addChip(
+        group: com.google.android.material.chip.ChipGroup,
+        label: String,
+        selected: Boolean,
+        onClick: () -> Unit
+    ) {
         val ctx = requireContext()
         val chip = Chip(ctx).apply {
             text = label
             isCheckable = true
-            isChecked = id == categoryId
+            isChecked = selected
             // 覆盖 Material 默认紫色胶囊：未选=白底细边，选中=浅蓝底深蓝字
             setTextColor(androidx.core.content.ContextCompat.getColorStateList(ctx, R.color.chip_text))
             chipBackgroundColor =
@@ -157,12 +212,9 @@ class StoreFragment : Fragment() {
             textSize = 13f
             isChipIconVisible = false
             setEnsureMinTouchTargetSize(false)
-            setOnClickListener {
-                categoryId = id
-                load(reset = true)
-            }
+            setOnClickListener { onClick() }
         }
-        binding.chipGroup.addView(chip)
+        group.addView(chip)
     }
 
     private fun load(reset: Boolean) {
@@ -206,6 +258,7 @@ class StoreFragment : Fragment() {
             putExtra(ReaderActivity.EXTRA_BOOK_TITLE, item.title)
             putExtra(ReaderActivity.EXTRA_CHAPTER_NO, item.lastChapterNo ?: 1)
             putExtra(ReaderActivity.EXTRA_CHAPTER_COUNT, item.chapterCount)
+            putExtra(ReaderActivity.EXTRA_RESUME, true)
         }
         startActivity(intent)
     }

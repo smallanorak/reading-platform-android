@@ -23,7 +23,7 @@ class ApiMappingTest {
     @Test
     fun relativeCoverUrlBecomesAbsolute() {
         assertEquals(
-            "http://www.nohub.site/reading/api/files/cover/1.jpg",
+            "https://www.nohub.site/reading/api/files/cover/1.jpg",
             Api.absolute("/reading/api/files/cover/1.jpg")
         )
     }

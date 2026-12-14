@@ -76,7 +76,8 @@ class ShelfFragment : Fragment() {
             putExtra(ReaderActivity.EXTRA_BOOK_TITLE, item.title)
             putExtra(ReaderActivity.EXTRA_CHAPTER_NO, item.lastChapterNo ?: 1)
             putExtra(ReaderActivity.EXTRA_CHAPTER_COUNT, item.chapterCount)
-            putExtra(ReaderActivity.EXTRA_RESUME, item.lastChapterNo == null)
+            // 点书架就是接着读：章节和章内页码都要恢复
+            putExtra(ReaderActivity.EXTRA_RESUME, true)
         })
     }
 

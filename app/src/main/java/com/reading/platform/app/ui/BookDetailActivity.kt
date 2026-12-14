@@ -312,19 +312,21 @@ class BookDetailActivity : AppCompatActivity() {
     private fun startReading(bookId: String) {
         val book = detail
         if (book != null && book.chapterCount > 0 && book.format != "PDF") {
-            read(1)
+            // 「开始阅读」按钮同时承担「继续阅读」：恢复上次的章节与章内页码
+            read(1, resume = true)
         } else {
             download(bookId)
         }
     }
 
-    private fun read(chapterNo: Int) {
+    private fun read(chapterNo: Int, resume: Boolean = false) {
         val book = detail ?: return
         startActivity(Intent(this, ReaderActivity::class.java).apply {
             putExtra(ReaderActivity.EXTRA_BOOK_ID, book.id)
             putExtra(ReaderActivity.EXTRA_BOOK_TITLE, book.title)
             putExtra(ReaderActivity.EXTRA_CHAPTER_NO, chapterNo)
             putExtra(ReaderActivity.EXTRA_CHAPTER_COUNT, book.chapterCount)
+            putExtra(ReaderActivity.EXTRA_RESUME, resume)
         })
     }
 

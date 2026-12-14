@@ -20,7 +20,19 @@ APK 命名固定为 `reading-platform.apk`，放到服务器 `/var/www/reading-a
 
 ## 状态
 
-当前 `versionCode 9 / 1.6.1`，已上线。PDF 书籍由服务端转成可翻章的 EPUB 后，App 无需改动即可在线分章阅读、调字号（扫描件转出来的是图片版，字号不可调）。
+当前 `versionCode 13 / 1.7.4`，已上线。PDF 书籍由服务端转成可翻章的 EPUB 后，App 无需改动即可在线分章阅读、调字号（扫描件转出来的是图片版，字号不可调）。
+
+![应用图标](docs/app-icon.png)
+
+### 1.7.4 应用图标
+
+- 桌面图标换成自适应图标（adaptive icon）：深蓝渐变底 + 白色开卷书配金色书签，多密度 `mipmap` 与 Android 13 主题图标（monochrome）一并提供；
+- `AndroidManifest` 改为 `@mipmap/ic_launcher` 并补 `roundIcon`，旧的 `drawable/ic_launcher.xml` 矢量图删除。
+
+### 1.7.3 继续阅读与分类口径
+
+- 「继续阅读」精确恢复到章节 + 章内页码（`c{章节}#o{偏移}`），书架/书城/详情页三个入口统一走恢复，游客与弱网走本机兜底；
+- 书城分类改两级（一级 + 子分类），父分类查询包含子分类，分类树只统计上架书，数字与列表一致。
 
 ### 1.6.1
 

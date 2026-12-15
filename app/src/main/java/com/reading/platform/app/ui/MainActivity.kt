@@ -27,8 +27,7 @@ class MainActivity : AppCompatActivity() {
             val index = when (item.itemId) {
                 R.id.nav_store -> 0
                 R.id.nav_shelf -> 1
-                R.id.nav_note -> 2
-                else -> 3
+                else -> 2
             }
             switchTo(index)
             true
@@ -61,7 +60,6 @@ class MainActivity : AppCompatActivity() {
             target = when (index) {
                 0 -> StoreFragment()
                 1 -> ShelfFragment()
-                2 -> NoteFragment()
                 else -> MineFragment()
             }
             tx.add(R.id.container, target, tag)

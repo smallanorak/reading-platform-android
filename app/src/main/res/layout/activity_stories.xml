@@ -49,6 +49,67 @@
         android:layout_height="1dp"
         android:background="@color/divider" />
 
+    <!-- 创作中心分栏：只在「我的故事」出现，按状态过滤 -->
+    <LinearLayout
+        android:id="@+id/statusBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/surface"
+        android:paddingStart="12dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="8dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="34dp"
+            android:background="@drawable/bg_segment_container"
+            android:orientation="horizontal"
+            android:padding="3dp">
+
+            <TextView
+                android:id="@+id/tabAll"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="全部"
+                android:textColor="@color/seg_text"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/tabSerial"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="连载中"
+                android:textColor="@color/seg_text"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/tabFinished"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="已完结"
+                android:textColor="@color/seg_text"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/tabDraft"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="草稿"
+                android:textColor="@color/seg_text"
+                android:textSize="13sp" />
+        </LinearLayout>
+    </LinearLayout>
+
     <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
         android:id="@+id/swipe"
         android:layout_width="match_parent"

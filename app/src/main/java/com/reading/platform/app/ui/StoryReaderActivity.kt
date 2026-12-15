@@ -16,6 +16,7 @@ class StoryReaderActivity : AppCompatActivity() {
     private lateinit var binding: ActivityStoryReaderBinding
     private lateinit var storyId: String
     private var chapterNo = 1
+    private var chapterCount = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -23,6 +24,7 @@ class StoryReaderActivity : AppCompatActivity() {
         setContentView(binding.root)
         storyId = intent.getStringExtra("storyId") ?: ""
         chapterNo = intent.getIntExtra("chapterNo", 1)
+        chapterCount = intent.getIntExtra("chapterCount", 0)
         if (storyId.isBlank()) {
             finish()
             return
@@ -65,9 +67,18 @@ class StoryReaderActivity : AppCompatActivity() {
                 }
                 chapterNo = no
                 binding.tvTitle.text = "第 $no 章 · " + c.title
-                binding.tvProgress.text = "${c.charCount} 字"
+                binding.tvProgress.text = if (chapterCount > 0) {
+                    "第 $no 章 / 共 $chapterCount 章"
+                } else {
+                    "${c.charCount} 字"
+                }
                 binding.tvContent.text = c.content
                 binding.scroll.scrollTo(0, 0)
+
+                // 原创与图书共用一套进度：只报读到第几章，百分比由服务端按章节推算
+                if (!Session.isGuest()) {
+                    runCatching { Api.saveContentProgress("STORY", storyId, no) }
+                }
 
                 val prev = c.prevChapterNo?.toIntOrNull()
                 val next = c.nextChapterNo?.toIntOrNull()

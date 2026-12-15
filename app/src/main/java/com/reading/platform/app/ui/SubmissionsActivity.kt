@@ -14,7 +14,8 @@ import com.reading.platform.app.databinding.ActivitySubmissionsBinding
 import kotlinx.coroutines.launch
 
 /**
- * 我的投稿：列表 + 详情处置（撤回 / 重新投稿 / 查看已上架书籍）。
+ * 我的上传：上传整本图书（EPUB/TXT/PDF）后的审核进度与处置。
+ * 与「创作中心」的写作投稿分开：这里只管上传文件，写作在创作中心。
  */
 class SubmissionsActivity : AppCompatActivity() {
 
@@ -47,7 +48,7 @@ class SubmissionsActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (Session.isGuest()) {
-            binding.tvEmpty.text = "注册后可投稿，把手里拥有的电子书传上来"
+            binding.tvEmpty.text = "登录后可上传自己的电子书"
             binding.tvEmpty.visibility = View.VISIBLE
             binding.progress.visibility = View.GONE
             adapter.submit(emptyList())
@@ -84,6 +85,7 @@ class SubmissionsActivity : AppCompatActivity() {
 
     private fun showDetail(item: SubmissionItem) {
         val detail = StringBuilder()
+        detail.append("类型：上传图书\n")
         detail.append("分类：").append(item.categoryName ?: "未分类").append('\n')
         detail.append("格式：").append(item.format ?: "-").append(" · ").append(item.chapterCount).append(" 章\n")
         detail.append("状态：").append(item.statusName.ifBlank { item.status }).append('\n')

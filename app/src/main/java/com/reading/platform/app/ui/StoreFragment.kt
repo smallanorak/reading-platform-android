@@ -9,6 +9,7 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.chip.Chip
 import com.reading.platform.app.R
@@ -16,15 +17,23 @@ import com.reading.platform.app.data.Api
 import com.reading.platform.app.data.BookItem
 import com.reading.platform.app.data.CategoryNode
 import com.reading.platform.app.data.Session
-import com.reading.platform.app.data.ShelfItem
+import com.reading.platform.app.data.ShelfEntry
+import com.reading.platform.app.data.StoryItem
 import com.reading.platform.app.databinding.FragmentStoreBinding
 import kotlinx.coroutines.launch
 
+/**
+ * 书城：顶部「图书 | 原创」双频道。
+ * 图书频道保留分区首屏 + 分类筛选；原创频道按更新状态筛原创作品。
+ * 搜索统一走 SearchActivity，一次给出「图书 / 原创」两栏结果。
+ */
 class StoreFragment : Fragment() {
 
     private var _binding: FragmentStoreBinding? = null
     private val binding get() = _binding!!
+
     private val bookAdapter = BookAdapter { book -> openDetail(book) }
+    private val originAdapter = StoryAdapter { story -> openStory(story) }
     private val headerAdapter by lazy {
         StoreHeaderAdapter(
             onBook = { openDetail(it) },
@@ -32,14 +41,21 @@ class StoreFragment : Fragment() {
             onCategory = { id, _ -> openCategory(id) }
         )
     }
-    private var keyword: String? = null
+
+    private var channel = CHANNEL_BOOK
     private var categoryId: String? = null
     /** 当前选中的一级分类，用来决定二级分类行显示哪些子分类 */
     private var rootId: String? = null
     private var categories: List<CategoryNode> = emptyList()
-    private var page = 1
-    private var hasMore = false
-    private var loading = false
+
+    private var bookPage = 1
+    private var bookHasMore = false
+    private var bookLoading = false
+
+    private var originStatus: String? = null
+    private var originPage = 1
+    private var originHasMore = false
+    private var originLoading = false
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, saved: Bundle?): View {
         _binding = FragmentStoreBinding.inflate(inflater, container, false)
@@ -55,59 +71,88 @@ class StoreFragment : Fragment() {
         }
         binding.rvBooks.layoutManager = grid
         binding.rvBooks.adapter = ConcatAdapter(headerAdapter, bookAdapter)
-        binding.swipe.setOnRefreshListener { load(reset = true) }
-        binding.btnSearch.setOnClickListener { search() }
-        binding.tvStoryEntry.setOnClickListener {
+        binding.swipe.setOnRefreshListener { loadBooks(reset = true) }
+
+        binding.rvOrigin.layoutManager = LinearLayoutManager(requireContext())
+        binding.rvOrigin.adapter = originAdapter
+        binding.swipeOrigin.setOnRefreshListener { loadOrigin(reset = true) }
+
+        binding.tvTabBook.setOnClickListener { switchChannel(CHANNEL_BOOK) }
+        binding.tvTabOrigin.setOnClickListener { switchChannel(CHANNEL_ORIGIN) }
+        bindSegmentTabs(listOf(binding.tvTabBook, binding.tvTabOrigin), CHANNEL_BOOK)
+
+        binding.tvWriteEntry.setOnClickListener {
             startActivity(
-                android.content.Intent(requireContext(), StoryListActivity::class.java)
-                    .putExtra(StoryListActivity.EXTRA_MODE, StoryListActivity.MODE_PUBLIC)
+                Intent(requireContext(), StoryListActivity::class.java)
+                    .putExtra(StoryListActivity.EXTRA_MODE, StoryListActivity.MODE_MINE)
             )
         }
-        binding.etSearch.setOnEditorActionListener { _, _, _ ->
-            search()
-            true
+
+        // 搜索框不在这里过滤，统一交给搜索页做跨类型结果
+        val openSearch = {
+            val kw = binding.etSearch.text?.toString()?.trim().orEmpty()
+            startActivity(
+                Intent(requireContext(), SearchActivity::class.java)
+                    .putExtra(SearchActivity.EXTRA_KEYWORD, kw)
+            )
+            false
         }
+        binding.etSearch.setOnClickListener {
+            startActivity(Intent(requireContext(), SearchActivity::class.java))
+        }
+        binding.etSearch.setOnEditorActionListener { _, _, _ -> openSearch() }
+
         binding.rvBooks.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
-                if (dy <= 0 || loading || !hasMore) return
+                if (dy <= 0 || bookLoading || !bookHasMore) return
                 val last = grid.findLastVisibleItemPosition()
-                if (last >= binding.rvBooks.adapter!!.itemCount - 4) load(reset = false)
+                if (last >= binding.rvBooks.adapter!!.itemCount - 4) loadBooks(reset = false)
             }
         })
+        binding.rvOrigin.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
+                if (dy <= 0 || originLoading || !originHasMore) return
+                val last = (rv.layoutManager as LinearLayoutManager).findLastVisibleItemPosition()
+                if (last >= originAdapter.itemCount - 3) loadOrigin(reset = false)
+            }
+        })
+
+        renderOriginChips()
         loadCategories()
-        load(reset = true)
+        loadBooks(reset = true)
     }
 
     override fun onResume() {
         super.onResume()
-        // 读完一本书回到书城时，「继续阅读」需要刷新进度
+        // 读完一本回到书城时，「继续阅读」需要刷新进度
         refreshHeader()
     }
 
-    private fun search() {
-        keyword = binding.etSearch.text?.toString()?.trim().takeUnless { it.isNullOrEmpty() }
-        categoryId = null
-        rootId = null
-        resetCategoryChips()
-        load(reset = true)
+    // ---------------------------------------------------------------- 频道
+
+    private fun switchChannel(target: Int) {
+        if (channel == target) return
+        channel = target
+        bindSegmentTabs(listOf(binding.tvTabBook, binding.tvTabOrigin), target)
+        binding.channelBook.visibility = if (target == CHANNEL_BOOK) View.VISIBLE else View.GONE
+        binding.channelOrigin.visibility = if (target == CHANNEL_ORIGIN) View.VISIBLE else View.GONE
+        if (target == CHANNEL_ORIGIN && originAdapter.itemCount == 0 && !originLoading) {
+            loadOrigin(reset = true)
+        }
     }
+
+    // ---------------------------------------------------------------- 图书频道
 
     private fun selectCategory(id: String?) {
         categoryId = id
-        keyword = null
         binding.etSearch.setText("")
         binding.rvBooks.scrollToPosition(0)
-        load(reset = true)
-    }
-
-    private fun resetCategoryChips() {
-        // 搜索等场景把分类清空：重画一级分类为「全部」，并收起二级分类行
-        renderRootChips()
-        binding.scrollChildCategory.visibility = View.GONE
+        loadBooks(reset = true)
     }
 
     /** 首页分区标题点进来：同步一级分类选中态与二级分类行 */
     private fun openCategory(id: String?) {
+        switchChannel(CHANNEL_BOOK)
         rootId = id
         categoryId = id
         renderRootChips()
@@ -117,33 +162,20 @@ class StoreFragment : Fragment() {
     }
 
     private fun refreshHeader() {
+        if (Session.isGuest()) {
+            headerAdapter.submit(null, emptyList())
+            return
+        }
         lifecycleScope.launch {
-            try {
+            runCatching {
                 val home = runCatching { Api.home() }.getOrNull()
-                val shelf = if (Session.isGuest()) emptyList() else {
-                    runCatching { Api.shelf() }.getOrNull().orEmpty()
-                }
-                val reading = shelf.filter { (it.progressPct?.toDoubleOrNull() ?: 0.0) > 0.0 }
-                    .sortedByDescending { it.lastReadAt.orEmpty() }
-                    .take(10)
+                val shelf = runCatching { Api.shelfAll() }.getOrNull()?.items.orEmpty()
+                val reading = shelf.filter {
+                    (it.progressPct?.toDoubleOrNull() ?: 0.0) > 0.0 || (it.chapterNo ?: 0) > 0
+                }.take(10)
                 headerAdapter.submit(home, reading)
-                showHeader(home != null || reading.isNotEmpty())
-            } catch (_: Exception) {
-                showHeader(false)
             }
         }
-    }
-
-    /** 搜索或筛选分类时收起首屏分区，回到纯结果列表 */
-    private fun showHeader(visible: Boolean) {
-        val on = visible && keyword == null && categoryId == null
-        val adapter = binding.rvBooks.adapter as? ConcatAdapter ?: return
-        if (on && !adapter.adapters.contains(headerAdapter)) {
-            adapter.addAdapter(0, headerAdapter)
-        } else if (!on && adapter.adapters.contains(headerAdapter)) {
-            adapter.removeAdapter(headerAdapter)
-        }
-        binding.chipGroup.visibility = View.VISIBLE
     }
 
     private fun loadCategories() {
@@ -219,33 +251,90 @@ class StoreFragment : Fragment() {
         group.addView(chip)
     }
 
-    private fun load(reset: Boolean) {
-        if (loading) return
+    private fun loadBooks(reset: Boolean) {
+        if (bookLoading) return
         if (reset) {
-            page = 1
-            hasMore = false
+            bookPage = 1
+            bookHasMore = false
         }
-        loading = true
+        bookLoading = true
         if (reset) binding.progress.visibility = View.VISIBLE
         lifecycleScope.launch {
             try {
-                val data = Api.books(keyword, categoryId, page)
+                val data = Api.books(null, categoryId, bookPage)
                 val list = data?.list.orEmpty()
                 if (reset) bookAdapter.submit(list) else bookAdapter.append(list)
-                hasMore = data?.hasMore ?: false
-                page += 1
+                bookHasMore = data?.hasMore ?: false
+                bookPage += 1
                 binding.tvEmpty.visibility =
                     if (bookAdapter.itemCount == 0) View.VISIBLE else View.GONE
                 showHeader(true)
             } catch (e: Exception) {
                 toast(e.message ?: "加载失败")
             } finally {
-                loading = false
+                bookLoading = false
                 binding.progress.visibility = View.GONE
                 binding.swipe.isRefreshing = false
             }
         }
     }
+
+    /** 分类筛选时收起首屏分区，回到纯结果列表 */
+    private fun showHeader(visible: Boolean) {
+        val on = visible && categoryId == null
+        val adapter = binding.rvBooks.adapter as? ConcatAdapter ?: return
+        if (on && !adapter.adapters.contains(headerAdapter)) {
+            adapter.addAdapter(0, headerAdapter)
+        } else if (!on && adapter.adapters.contains(headerAdapter)) {
+            adapter.removeAdapter(headerAdapter)
+        }
+    }
+
+    // ---------------------------------------------------------------- 原创频道
+
+    private fun renderOriginChips() {
+        binding.chipOriginStatus.removeAllViews()
+        listOf(
+            Triple(null, "全部", originStatus == null),
+            Triple("SERIALIZING", "连载中", originStatus == "SERIALIZING"),
+            Triple("FINISHED", "已完结", originStatus == "FINISHED")
+        ).forEach { (value, label, selected) ->
+            addChip(binding.chipOriginStatus, label, selected) {
+                originStatus = value
+                renderOriginChips()
+                loadOrigin(reset = true)
+            }
+        }
+    }
+
+    private fun loadOrigin(reset: Boolean) {
+        if (originLoading) return
+        if (reset) {
+            originPage = 1
+            originHasMore = false
+        }
+        originLoading = true
+        if (reset) binding.progressOrigin.visibility = View.VISIBLE
+        lifecycleScope.launch {
+            try {
+                val data = Api.originStories(originPage, 20, null, originStatus, "latest")
+                val list = data?.list.orEmpty()
+                if (reset) originAdapter.submit(list) else originAdapter.append(list)
+                originHasMore = data?.hasMore ?: false
+                originPage += 1
+                binding.tvEmptyOrigin.visibility =
+                    if (originAdapter.itemCount == 0) View.VISIBLE else View.GONE
+            } catch (e: Exception) {
+                toast(e.message ?: "加载失败")
+            } finally {
+                originLoading = false
+                binding.progressOrigin.visibility = View.GONE
+                binding.swipeOrigin.isRefreshing = false
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- 跳转
 
     private fun openDetail(book: BookItem) {
         startActivity(Intent(requireContext(), BookDetailActivity::class.java).apply {
@@ -254,11 +343,25 @@ class StoreFragment : Fragment() {
         })
     }
 
-    private fun continueReading(item: ShelfItem) {
+    private fun openStory(story: StoryItem) {
+        startActivity(Intent(requireContext(), StoryDetailActivity::class.java).apply {
+            putExtra("storyId", story.id)
+        })
+    }
+
+    private fun continueReading(item: ShelfEntry) {
+        if (item.contentType == "STORY") {
+            startActivity(Intent(requireContext(), StoryReaderActivity::class.java).apply {
+                putExtra("storyId", item.contentId)
+                putExtra("chapterNo", item.chapterNo ?: 1)
+                putExtra("chapterCount", item.chapterCount)
+            })
+            return
+        }
         val intent = Intent(requireContext(), ReaderActivity::class.java).apply {
-            putExtra(ReaderActivity.EXTRA_BOOK_ID, item.bookId)
+            putExtra(ReaderActivity.EXTRA_BOOK_ID, item.contentId)
             putExtra(ReaderActivity.EXTRA_BOOK_TITLE, item.title)
-            putExtra(ReaderActivity.EXTRA_CHAPTER_NO, item.lastChapterNo ?: 1)
+            putExtra(ReaderActivity.EXTRA_CHAPTER_NO, item.chapterNo ?: 1)
             putExtra(ReaderActivity.EXTRA_CHAPTER_COUNT, item.chapterCount)
             putExtra(ReaderActivity.EXTRA_RESUME, true)
         }
@@ -268,5 +371,10 @@ class StoreFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    private companion object {
+        const val CHANNEL_BOOK = 0
+        const val CHANNEL_ORIGIN = 1
     }
 }

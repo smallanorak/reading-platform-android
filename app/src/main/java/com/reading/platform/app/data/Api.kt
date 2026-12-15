@@ -139,8 +139,8 @@ object Api {
 
     // ---------- 书评 / 读书心得 ----------
 
-    suspend fun reviews(bookId: String, page: Int = 1, size: Int = 10): PageData<ReviewItem>? = call(
-        "GET", "/app/books/$bookId/reviews?page=$page&size=$size", null,
+    suspend fun reviews(bookId: String, page: Int = 1, size: Int = 10, sort: String = "latest"): PageData<ReviewItem>? = call(
+        "GET", "/app/books/$bookId/reviews?page=$page&size=$size&sort=$sort", null,
         TypeToken.getParameterized(PageData::class.java, ReviewItem::class.java).type
     )
 
@@ -262,6 +262,9 @@ object Api {
     suspend fun shelf(): List<ShelfItem>? =
         call("GET", "/app/shelf", null, TypeToken.getParameterized(List::class.java, ShelfItem::class.java).type)
 
+    /** 1.8.0 书架聚合：图书 + 原创一列返回 */
+    suspend fun shelfAll(): ShelfAll? = call("GET", "/app/shelf/all", null, ShelfAll::class.java)
+
     suspend fun addShelf(bookId: String) = postVoid("/app/shelf/$bookId")
 
     suspend fun removeShelf(bookId: String) {
@@ -274,6 +277,27 @@ object Api {
     suspend fun saveProgress(bookId: String, chapterNo: Int, position: String, pct: Double): ProgressData? = call(
         "PUT", "/app/books/$bookId/progress",
         mapOf("chapterNo" to chapterNo, "position" to position, "progressPct" to String.format("%.2f", pct)),
+        ProgressData::class.java
+    )
+
+    /** 通用进度读取，contentType = BOOK / STORY */
+    suspend fun contentProgress(contentType: String, contentId: String): ProgressData? =
+        call("GET", "/app/progress?contentType=$contentType&contentId=$contentId", null, ProgressData::class.java)
+
+    /** 通用进度写入：原创只报 chapterNo，百分比由服务端按章节算 */
+    suspend fun saveContentProgress(
+        contentType: String,
+        contentId: String,
+        chapterNo: Int,
+        pct: Double = 0.0
+    ): ProgressData? = call(
+        "PUT", "/app/progress",
+        mapOf(
+            "contentType" to contentType,
+            "contentId" to contentId,
+            "chapterNo" to chapterNo,
+            "progressPct" to String.format("%.2f", pct)
+        ),
         ProgressData::class.java
     )
 
@@ -318,15 +342,38 @@ object Api {
         return call("GET", q.toString(), null, TypeToken.getParameterized(PageData::class.java, StoryItem::class.java).type)
     }
 
+    /** 原创频道列表：genre 体裁、status SERIALIZING/FINISHED、sort latest/hot */
+    suspend fun originStories(
+        page: Int,
+        size: Int = 20,
+        genre: String? = null,
+        status: String? = null,
+        sort: String? = "latest"
+    ): PageData<StoryItem>? {
+        val q = StringBuilder("/app/stories?page=$page&size=$size")
+        if (!genre.isNullOrBlank()) q.append("&genre=").append(genre)
+        if (!status.isNullOrBlank()) q.append("&status=").append(status)
+        if (!sort.isNullOrBlank()) q.append("&sort=").append(sort)
+        return call("GET", q.toString(), null, TypeToken.getParameterized(PageData::class.java, StoryItem::class.java).type)
+    }
+
+    /** 跨类型搜索：图书与原创分两段返回 */
+    suspend fun search(keyword: String, bookSize: Int = 12, storySize: Int = 3): SearchResult? {
+        val kw = java.net.URLEncoder.encode(keyword, "UTF-8")
+        return call("GET", "/app/search?keyword=$kw&bookSize=$bookSize&storySize=$storySize", null, SearchResult::class.java)
+    }
+
     suspend fun storyDetail(id: String): StoryDetail? = call("GET", "/app/stories/$id", null, StoryDetail::class.java)
 
     suspend fun storyChapter(id: String, no: Int): StoryChapterContent? =
         call("GET", "/app/stories/$id/chapters/$no", null, StoryChapterContent::class.java)
 
-    suspend fun myStories(page: Int, size: Int): PageData<StoryItem>? = call(
-        "GET", "/app/stories/mine?page=$page&size=$size", null,
-        TypeToken.getParameterized(PageData::class.java, StoryItem::class.java).type
-    )
+    suspend fun myStories(page: Int, size: Int, status: String? = null): PageData<StoryItem>? {
+        val q = StringBuilder("/app/stories/mine?page=$page&size=$size")
+        if (!status.isNullOrBlank()) q.append("&status=").append(status)
+        return call("GET", q.toString(), null,
+            TypeToken.getParameterized(PageData::class.java, StoryItem::class.java).type)
+    }
 
     suspend fun favoriteStories(page: Int, size: Int): PageData<StoryItem>? = call(
         "GET", "/app/stories/favorites?page=$page&size=$size", null,

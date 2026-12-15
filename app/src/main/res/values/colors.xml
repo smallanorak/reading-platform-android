@@ -19,6 +19,16 @@
 
     <color name="white">#FFFFFF</color>
 
+    <!-- 内容类型标识：原创暖棕实心、用户上传灰蓝描边，官方图书无标 -->
+    <color name="origin_brown">#8C6239</color>
+    <color name="origin_brown_dark">#6E4B2A</color>
+    <color name="badge_upload">#5A6B7B</color>
+    <color name="badge_text">#F7F0DF</color>
+
+    <!-- 频道切换（书城 图书 / 原创） -->
+    <color name="segment_bg">#EFEEEA</color>
+    <color name="seg_selected">#FFFFFF</color>
+
     <!-- 状态色：浅底 + 深字，只用于标签 -->
     <color name="success">#1F7A45</color>
     <color name="success_light">#E8F5EC</color>

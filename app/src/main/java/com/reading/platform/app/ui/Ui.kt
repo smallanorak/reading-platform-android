@@ -8,6 +8,7 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.reading.platform.app.R
 import com.reading.platform.app.data.Api
 import com.reading.platform.app.data.Session
 import kotlinx.coroutines.CoroutineScope
@@ -62,6 +63,64 @@ fun AlertDialog.Builder.simpleList(title: String, items: List<String>, onClick: 
     setItems(items.toTypedArray()) { _, which -> onClick(which) }
     setNegativeButton("关闭", null)
     show()
+}
+
+/**
+ * 内容类型角标：位置（频道/分栏）之外的第二层标识，第三层是卡片形态与详情版式。
+ */
+enum class BadgeKind(val label: String) {
+    ORIGIN("原创"),
+    UPLOAD("用户上传"),
+    NONE("");
+
+    companion object {
+        fun of(raw: String?): BadgeKind = when (raw?.trim()?.uppercase()) {
+            "ORIGIN" -> ORIGIN
+            "UPLOAD" -> UPLOAD
+            else -> NONE
+        }
+
+        fun ofBook(sourceType: Int?): BadgeKind = if (sourceType == 1) UPLOAD else NONE
+    }
+}
+
+fun android.widget.TextView.bindBadge(kind: BadgeKind) {
+    if (kind == BadgeKind.NONE) {
+        visibility = android.view.View.GONE
+        return
+    }
+    visibility = android.view.View.VISIBLE
+    text = kind.label
+    background = androidx.core.content.ContextCompat.getDrawable(
+        context,
+        if (kind == BadgeKind.ORIGIN) R.drawable.bg_badge_origin else R.drawable.bg_badge_upload
+    )
+    setTextColor(
+        androidx.core.content.ContextCompat.getColor(
+            context,
+            if (kind == BadgeKind.ORIGIN) R.color.badge_text else R.color.badge_upload
+        )
+    )
+}
+
+/** 频道/分段切换：选中项实心品牌蓝，其余透明，靠形状与颜色一起给反馈 */
+fun bindSegmentTabs(tabs: List<android.widget.TextView>, selected: Int) {
+    tabs.forEachIndexed { index, tab ->
+        val on = index == selected
+        tab.isSelected = on
+        tab.background = if (on) {
+            androidx.core.content.ContextCompat.getDrawable(tab.context, R.drawable.bg_segment_on)
+        } else {
+            null
+        }
+        tab.setTextColor(
+            androidx.core.content.ContextCompat.getColor(
+                tab.context,
+                if (on) R.color.white else R.color.text_secondary
+            )
+        )
+        tab.setTypeface(null, if (on) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+    }
 }
 
 /**

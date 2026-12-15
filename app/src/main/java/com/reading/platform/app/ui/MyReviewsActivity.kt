@@ -51,6 +51,8 @@ class MyReviewsActivity : AppCompatActivity() {
             }
         })
         adapter.onClick = { openBook(it) }
+        // 长按编辑：一人一书一条，改完直接覆盖
+        adapter.onLongClick = { edit(it) }
         load(reset = true)
     }
 
@@ -86,6 +88,49 @@ class MyReviewsActivity : AppCompatActivity() {
             putExtra(BookDetailActivity.EXTRA_ID, item.bookId)
             putExtra(BookDetailActivity.EXTRA_TITLE, item.bookTitle)
         })
+    }
+
+    private fun edit(item: ReviewItem) {
+        var rating = item.rating.coerceIn(1, 5)
+        MaterialAlertDialogBuilder(this)
+            .setTitle("修改评分")
+            .setSingleChoiceItems(arrayOf("5 星", "4 星", "3 星", "2 星", "1 星"), 5 - rating) { _, which ->
+                rating = 5 - which
+            }
+            .setNegativeButton("取消", null)
+            .setPositiveButton("下一步") { _, _ -> editContent(item, rating) }
+            .show()
+    }
+
+    private fun editContent(item: ReviewItem, rating: Int) {
+        val input = android.widget.EditText(this).apply {
+            setText(item.content)
+            minLines = 4
+            gravity = android.view.Gravity.TOP
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            setPadding(48, 32, 48, 32)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("修改书评")
+            .setView(input)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("保存") { _, _ ->
+                val text = input.text.toString().trim()
+                if (text.length < 10) {
+                    toast("书评至少 10 个字")
+                    return@setPositiveButton
+                }
+                lifecycleScope.launch {
+                    try {
+                        Api.saveReview(item.bookId, rating, text)
+                        toast("已保存")
+                        load(reset = true)
+                    } catch (e: Exception) {
+                        toast(e.message ?: "保存失败")
+                    }
+                }
+            }
+            .show()
     }
 
     private fun delete(item: ReviewItem) {

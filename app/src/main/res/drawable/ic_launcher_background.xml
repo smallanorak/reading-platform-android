@@ -13,9 +13,9 @@
                 android:startY="0"
                 android:endX="108"
                 android:endY="108"
-                android:startColor="#F7F0DF"
-                android:centerColor="#F0E6CF"
-                android:endColor="#E7DAC0" />
+                android:startColor="#3A2D22"
+                android:centerColor="#2B2119"
+                android:endColor="#1C1610" />
         </aapt:attr>
     </path>
 </vector>

@@ -20,13 +20,19 @@ APK 命名固定为 `reading-platform.apk`，放到服务器 `/var/www/reading-a
 
 ## 状态
 
-当前 `versionCode 13 / 1.7.4`，已上线。PDF 书籍由服务端转成可翻章的 EPUB 后，App 无需改动即可在线分章阅读、调字号（扫描件转出来的是图片版，字号不可调）。
+当前 `versionCode 14 / 1.7.5`，已上线。PDF 书籍由服务端转成可翻章的 EPUB 后，App 无需改动即可在线分章阅读、调字号（扫描件转出来的是图片版，字号不可调）。
 
 ![应用图标](docs/app-icon.png)
 
-### 1.7.4 应用图标
+### 1.7.5 古风图标
 
-- 桌面图标换成自适应图标（adaptive icon）：深蓝渐变底 + 白色开卷书配金色书签，多密度 `mipmap` 与 Android 13 主题图标（monochrome）一并提供；
+- 桌面图标改成古风方向：宣纸底（`#F7F0DF → #E7DAC0`）+ 靛蓝布面线装古籍，白棉线装订、米白题签、朱红丝带与朱红小印；
+- 仍走自适应图标：背景层是宣纸渐变矢量，前景层按高度占画布 55% 留足安全区，圆形 / 方圆 / 水滴裁切都不切边；
+- Android 13 主题图标的单色剪影改为「线装书 + 装线 + 书签 + 朱印」轮廓。
+
+### 1.7.4 自适应图标
+
+- 桌面图标从单一矢量改为自适应图标（adaptive icon），多密度 `mipmap` 与主题图标（monochrome）一并提供；
 - `AndroidManifest` 改为 `@mipmap/ic_launcher` 并补 `roundIcon`，旧的 `drawable/ic_launcher.xml` 矢量图删除。
 
 ### 1.7.3 继续阅读与分类口径

@@ -12,6 +12,7 @@ import com.reading.platform.app.data.BookItem
 import com.reading.platform.app.data.HomeData
 import com.reading.platform.app.data.NoteItem
 import com.reading.platform.app.data.ReviewItem
+import com.reading.platform.app.data.ShelfEntry
 import com.reading.platform.app.data.ShelfItem
 import com.reading.platform.app.data.StoryChapterItem
 import com.reading.platform.app.data.StoryItem
@@ -55,6 +56,7 @@ class BookAdapter(private val onClick: (BookItem) -> Unit) :
         val book = items[position]
         holder.binding.tvTitle.text = book.title
         holder.binding.tvAuthor.text = book.author
+        holder.binding.tvBadge.bindBadge(BadgeKind.ofBook(book.sourceType))
         holder.binding.root.setOnClickListener { onClick(book) }
         val cover = Api.absolute(book.coverUrl)
         if (cover.isNullOrBlank()) {
@@ -79,14 +81,17 @@ class BookAdapter(private val onClick: (BookItem) -> Unit) :
     class Holder(val binding: ItemBookBinding) : RecyclerView.ViewHolder(binding.root)
 }
 
-class ShelfAdapter(
-    private val onOpen: (ShelfItem) -> Unit,
-    private val onLongPress: (ShelfItem) -> Unit
-) : RecyclerView.Adapter<ShelfAdapter.Holder>() {
+/**
+ * 书架单列表：图书与原创同构。进度文案按类型分开写，读完的沉下去用灰字。
+ */
+class ShelfEntryAdapter(
+    private val onOpen: (ShelfEntry) -> Unit,
+    private val onLongPress: (ShelfEntry) -> Unit
+) : RecyclerView.Adapter<ShelfEntryAdapter.Holder>() {
 
-    private val items = mutableListOf<ShelfItem>()
+    private val items = mutableListOf<ShelfEntry>()
 
-    fun submit(list: List<ShelfItem>) {
+    fun submit(list: List<ShelfEntry>) {
         items.clear()
         items.addAll(list)
         notifyDataSetChanged()
@@ -101,32 +106,65 @@ class ShelfAdapter(
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val item = items[position]
-        holder.binding.tvTitle.text = item.title
-        holder.binding.tvAuthor.text = item.author
-        val pct = item.progressPct?.toDoubleOrNull() ?: 0.0
-        holder.binding.tvProgress.text = if (pct <= 0.0) {
-            "还没开始读 · 共 ${item.chapterCount} 章"
-        } else {
-            "已读 ${String.format("%.1f", pct)}% · 第 ${item.lastChapterNo ?: 1} 章"
+        val b = holder.binding
+        val ctx = b.root.context
+        b.tvTitle.text = item.title
+        b.tvBadge.bindBadge(BadgeKind.of(item.badge))
+
+        val story = item.contentType == "STORY"
+        b.tvAuthor.text = when {
+            story -> listOfNotNull(item.genreName ?: "原创", "${item.chapterCount} 章").joinToString(" · ")
+            else -> item.author.orEmpty().ifBlank { "佚名" }
         }
+
+        val pct = item.progressPct?.toDoubleOrNull() ?: 0.0
+        when {
+            item.finished -> {
+                b.tvProgress.text = "已读完"
+                b.tvProgress.setTextColor(ContextCompat.getColor(ctx, R.color.text_tertiary))
+            }
+            story -> {
+                b.tvProgress.text = if ((item.chapterNo ?: 0) > 0) {
+                    "更新至第 ${item.chapterCount} 章 · 读到第 ${item.chapterNo} 章"
+                } else {
+                    "共 ${item.chapterCount} 章 · 还没开始读"
+                }
+                b.tvProgress.setTextColor(ContextCompat.getColor(ctx, R.color.brand))
+            }
+            pct > 0.0 -> {
+                b.tvProgress.text = "第 ${item.chapterNo ?: 1} 章 · ${String.format("%.0f", pct)}%"
+                b.tvProgress.setTextColor(ContextCompat.getColor(ctx, R.color.brand))
+            }
+            else -> {
+                b.tvProgress.text = "还没开始读 · 共 ${item.chapterCount} 章"
+                b.tvProgress.setTextColor(ContextCompat.getColor(ctx, R.color.text_tertiary))
+            }
+        }
+        b.btnContinue.text = when {
+            item.finished -> "重读"
+            pct > 0.0 || (item.chapterNo ?: 0) > 0 -> "继续读"
+            else -> "开始读"
+        }
+
         val coverUrl = Api.absolute(item.coverUrl)
         if (coverUrl.isNullOrBlank()) {
-            holder.binding.ivCover.setImageDrawable(null)
-            holder.binding.coverBox.background = coverPlaceholder(
-                item.title.orEmpty(), holder.binding.root.resources.displayMetrics.density
+            b.ivCover.setImageDrawable(null)
+            b.coverBox.background = coverPlaceholder(
+                item.title.orEmpty(), b.root.resources.displayMetrics.density
             )
-            holder.binding.tvInitial.text = item.title?.take(1).orEmpty()
-            holder.binding.tvInitial.visibility = android.view.View.VISIBLE
+            b.tvInitial.text = item.title.take(1)
+            b.tvInitial.visibility = View.VISIBLE
         } else {
-            holder.binding.tvInitial.visibility = android.view.View.GONE
-            holder.binding.ivCover.load(coverUrl) {
+            b.coverBox.setBackgroundResource(R.drawable.bg_cover)
+            b.tvInitial.visibility = View.GONE
+            b.ivCover.load(coverUrl) {
                 placeholder(R.drawable.ic_cover_placeholder)
                 error(R.drawable.ic_cover_placeholder)
             }
         }
-        holder.binding.btnContinue.setOnClickListener { onOpen(item) }
-        holder.binding.root.setOnClickListener { onOpen(item) }
-        holder.binding.root.setOnLongClickListener {
+        b.btnContinue.setOnClickListener { onOpen(item) }
+        b.root.setOnClickListener { onOpen(item) }
+        b.root.setOnLongClickListener {
             onLongPress(item)
             true
         }
@@ -201,12 +239,12 @@ class BookRowAdapter(private val onClick: (BookItem) -> Unit) :
 /**
  * 「继续阅读」横滑：带阅读进度，点击直接跳到上次章节。
  */
-class ContinueRowAdapter(private val onClick: (ShelfItem) -> Unit) :
+class ContinueRowAdapter(private val onClick: (ShelfEntry) -> Unit) :
     RecyclerView.Adapter<ContinueRowAdapter.Holder>() {
 
-    private val items = mutableListOf<ShelfItem>()
+    private val items = mutableListOf<ShelfEntry>()
 
-    fun submit(list: List<ShelfItem>) {
+    fun submit(list: List<ShelfEntry>) {
         items.clear()
         items.addAll(list)
         notifyDataSetChanged()
@@ -224,8 +262,15 @@ class ContinueRowAdapter(private val onClick: (ShelfItem) -> Unit) :
         val b = holder.binding
         b.tvTitle.text = item.title
         val pct = item.progressPct?.toDoubleOrNull() ?: 0.0
-        b.tvMeta.text = if (pct <= 0.0) "未开始" else "已读 ${String.format("%.1f", pct)}%"
+        b.tvMeta.text = if (item.contentType == "STORY") {
+            "第 ${item.chapterNo ?: 1} 章 · 共 ${item.chapterCount} 章"
+        } else if (pct <= 0.0) {
+            "未开始"
+        } else {
+            "已读 ${String.format("%.0f", pct)}%"
+        }
         bindCover(b.coverBox, b.ivCover, b.tvInitial, item.title, Api.absolute(item.coverUrl))
+        b.tvBadge.bindBadge(BadgeKind.of(item.badge))
         b.root.setOnClickListener { onClick(item) }
     }
 
@@ -239,14 +284,14 @@ class ContinueRowAdapter(private val onClick: (ShelfItem) -> Unit) :
  */
 class StoreHeaderAdapter(
     private val onBook: (BookItem) -> Unit,
-    private val onContinue: (ShelfItem) -> Unit,
+    private val onContinue: (ShelfEntry) -> Unit,
     private val onCategory: (String, String) -> Unit
 ) : RecyclerView.Adapter<StoreHeaderAdapter.Holder>() {
 
     private var home: HomeData? = null
-    private var continueItems: List<ShelfItem> = emptyList()
+    private var continueItems: List<ShelfEntry> = emptyList()
 
-    fun submit(home: HomeData?, continueList: List<ShelfItem>) {
+    fun submit(home: HomeData?, continueList: List<ShelfEntry>) {
         this.home = home
         this.continueItems = continueList
         notifyDataSetChanged()
@@ -525,6 +570,7 @@ class StoryAdapter(private val onClick: (StoryItem) -> Unit) :
         val ctx = b.root.context
         b.tvTitle.text = item.title
         b.tvSummary.text = item.summary.orEmpty().ifBlank { "作者还没写简介" }
+        b.tvBadge.bindBadge(BadgeKind.of(item.badge ?: "ORIGIN"))
         b.tvStatus.text = item.statusName.ifBlank { "连载中" }
         when (item.status) {
             "DRAFT" -> {
@@ -536,8 +582,15 @@ class StoryAdapter(private val onClick: (StoryItem) -> Unit) :
             else -> b.tvStatus.setTextColor(ContextCompat.getColor(ctx, R.color.success))
         }
         val parts = mutableListOf<String>()
-        item.categoryName?.takeIf { it.isNotBlank() }?.let { parts.add(it) }
-        parts.add("${item.chapterCount} 章")
+        item.genreName?.takeIf { it.isNotBlank() }?.let { parts.add(it) }
+            ?: item.categoryName?.takeIf { it.isNotBlank() }?.let { parts.add(it) }
+        if (item.form == "SINGLE") {
+            parts.add("单篇")
+        } else if (item.status == "FINISHED") {
+            parts.add("共 ${item.chapterCount} 章")
+        } else {
+            parts.add("更新至第 ${item.chapterCount} 章")
+        }
         parts.add("${formatWords(item.wordCount)}字")
         if (item.readCount > 0) parts.add("${item.readCount} 阅读")
         if (item.favoriteCount > 0) parts.add("${item.favoriteCount} 收藏")

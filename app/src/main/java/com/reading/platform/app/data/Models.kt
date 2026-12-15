@@ -34,7 +34,9 @@ data class BookItem(
     val format: String? = null,
     val wordCount: Int? = null,
     val chapterCount: Int = 0,
-    val readCount: Int? = null
+    val readCount: Int? = null,
+    /** 0 官方书库，1 用户上传（审核通过） */
+    val sourceType: Int? = null
 )
 
 data class CategoryNode(
@@ -59,6 +61,7 @@ data class BookDetail(
     val chapterCount: Int = 0,
     val trialChapters: Int = 0,
     val readCount: Int? = null,
+    val sourceType: Int? = null,
     val updatedAt: String? = null
 )
 
@@ -96,10 +99,35 @@ data class ShelfItem(
 
 data class ProgressData(
     val bookId: String? = null,
+    val contentType: String? = null,
+    val contentId: String? = null,
     val chapterNo: Int? = null,
     val position: String? = null,
     val progressPct: String? = null,
     val lastReadAt: String? = null
+)
+
+/** 书架聚合条目：图书与原创同构，badge = ORIGIN / UPLOAD / NONE */
+data class ShelfEntry(
+    val contentType: String = "BOOK",
+    val contentId: String = "",
+    val title: String = "",
+    val author: String? = null,
+    val coverUrl: String? = null,
+    val badge: String = "NONE",
+    val genre: String? = null,
+    val genreName: String? = null,
+    val format: String? = null,
+    val chapterNo: Int? = null,
+    val chapterCount: Int = 0,
+    val progressPct: String? = null,
+    val finished: Boolean = false,
+    val lastReadAt: String? = null
+)
+
+data class ShelfAll(
+    val total: Int = 0,
+    val items: List<ShelfEntry> = emptyList()
 )
 
 data class BookmarkItem(
@@ -140,9 +168,17 @@ data class HomeSection(
     val books: List<BookItem> = emptyList()
 )
 
+/** 书城「原创」分区：key = latest / short */
+data class OriginSection(
+    val key: String = "",
+    val name: String = "",
+    val items: List<StoryItem> = emptyList()
+)
+
 data class HomeData(
     val recommended: List<BookItem> = emptyList(),
-    val sections: List<HomeSection> = emptyList()
+    val sections: List<HomeSection> = emptyList(),
+    val originSections: List<OriginSection> = emptyList()
 )
 
 data class ReviewItem(
@@ -160,7 +196,9 @@ data class ReviewItem(
 
 data class RatingSummary(
     val avg: Float = 0f,
-    val count: Int = 0
+    val count: Int = 0,
+    /** 5→1 星各自条数 */
+    val stars: List<Int> = emptyList()
 )
 
 /** 投稿临时上传结果 */
@@ -185,6 +223,8 @@ data class SubmissionItem(
     val chapterCount: Int = 0,
     val status: String = "",
     val statusName: String = "",
+    /** BOOK_UPLOAD 上传整本图书，后续扩展写作投稿 */
+    val kind: String? = null,
     val rejectReason: String? = null,
     val bookId: String? = null,
     val createdAt: String? = null,
@@ -199,6 +239,13 @@ data class StoryItem(
     val categoryName: String? = null,
     val status: String = "",
     val statusName: String = "",
+    /** SHORT/SERIAL/ESSAY/POETRY/SCRIPT */
+    val genre: String? = null,
+    val genreName: String? = null,
+    /** SINGLE 单篇 / MULTI 多章 */
+    val form: String? = null,
+    /** 原创固定 ORIGIN */
+    val badge: String? = null,
     val chapterCount: Int = 0,
     val wordCount: Int = 0,
     val readCount: Int = 0,
@@ -258,4 +305,15 @@ data class PublishResult(
 data class FavoriteResult(
     val favorited: Boolean = false,
     val favoriteCount: Int = 0
+)
+
+/** 跨类型搜索的一段结果 */
+data class SearchBlock<T>(
+    val total: Long = 0,
+    val list: List<T> = emptyList()
+)
+
+data class SearchResult(
+    val books: SearchBlock<BookItem> = SearchBlock(),
+    val stories: SearchBlock<StoryItem> = SearchBlock()
 )

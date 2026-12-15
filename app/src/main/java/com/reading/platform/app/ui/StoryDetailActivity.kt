@@ -61,6 +61,7 @@ class StoryDetailActivity : AppCompatActivity() {
                 detail = d
                 binding.tvTitle.text = d.title
                 binding.tvStoryTitle.text = d.title
+                binding.tvBadge.bindBadge(BadgeKind.ORIGIN)
                 binding.tvAuthor.text = "作者：" + (d.authorNickname ?: "佚名")
                 binding.tvSummary.text = d.summary.orEmpty().ifBlank { "作者还没写简介" }
                 val reviewText = when (d.reviewStatus) {
@@ -104,6 +105,7 @@ class StoryDetailActivity : AppCompatActivity() {
             Intent(this, StoryReaderActivity::class.java)
                 .putExtra("storyId", storyId)
                 .putExtra("chapterNo", no)
+                .putExtra("chapterCount", detail?.chapterCount ?: 0)
         )
     }
 

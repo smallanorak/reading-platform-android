@@ -11,16 +11,20 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.reading.platform.app.data.Api
 import com.reading.platform.app.data.Session
-import com.reading.platform.app.data.ShelfItem
+import com.reading.platform.app.data.ShelfEntry
 import com.reading.platform.app.databinding.FragmentShelfBinding
 import kotlinx.coroutines.launch
 
+/**
+ * 书架：图书与原创一个列表。有进度的排前面（最近阅读倒序），仅收藏的按收藏时间在后。
+ * 卡片带进度与角标，长按移出。
+ */
 class ShelfFragment : Fragment() {
 
     private var _binding: FragmentShelfBinding? = null
     private val binding get() = _binding!!
-    private val adapter = ShelfAdapter(
-        onOpen = { openReader(it) },
+    private val adapter = ShelfEntryAdapter(
+        onOpen = { open(it) },
         onLongPress = { confirmRemove(it) }
     )
 
@@ -43,14 +47,14 @@ class ShelfFragment : Fragment() {
     private fun load() {
         if (Session.isGuest()) {
             adapter.submit(emptyList())
-            binding.tvEmpty.text = "注册后可加入书架，去「我的」设置昵称"
+            binding.tvEmpty.text = "注册后可加入书架，去「我的」登录"
             binding.tvEmpty.visibility = View.VISIBLE
             binding.swipe.isRefreshing = false
             return
         }
         lifecycleScope.launch {
             try {
-                val list = Api.shelf().orEmpty()
+                val list = Api.shelfAll()?.items.orEmpty()
                 adapter.submit(list)
                 binding.tvEmpty.text = "书架还是空的，去书城挑一本"
                 binding.tvEmpty.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
@@ -62,35 +66,50 @@ class ShelfFragment : Fragment() {
         }
     }
 
-    private fun openReader(item: ShelfItem) {
+    private fun open(item: ShelfEntry) {
+        if (item.contentType == "STORY") {
+            startActivity(Intent(requireContext(), StoryReaderActivity::class.java).apply {
+                putExtra("storyId", item.contentId)
+                putExtra("chapterNo", item.chapterNo ?: 1)
+                putExtra("chapterCount", item.chapterCount)
+            })
+            return
+        }
         // 没有服务端章节的书（PDF/本地 TXT/MOBI）在线阅读器打不开，转到详情页走「下载并阅读」
         if (item.chapterCount <= 0) {
             startActivity(Intent(requireContext(), BookDetailActivity::class.java).apply {
-                putExtra(BookDetailActivity.EXTRA_ID, item.bookId)
+                putExtra(BookDetailActivity.EXTRA_ID, item.contentId)
                 putExtra(BookDetailActivity.EXTRA_TITLE, item.title)
             })
             return
         }
         startActivity(Intent(requireContext(), ReaderActivity::class.java).apply {
-            putExtra(ReaderActivity.EXTRA_BOOK_ID, item.bookId)
+            putExtra(ReaderActivity.EXTRA_BOOK_ID, item.contentId)
             putExtra(ReaderActivity.EXTRA_BOOK_TITLE, item.title)
-            putExtra(ReaderActivity.EXTRA_CHAPTER_NO, item.lastChapterNo ?: 1)
+            putExtra(ReaderActivity.EXTRA_CHAPTER_NO, item.chapterNo ?: 1)
             putExtra(ReaderActivity.EXTRA_CHAPTER_COUNT, item.chapterCount)
             // 点书架就是接着读：章节和章内页码都要恢复
             putExtra(ReaderActivity.EXTRA_RESUME, true)
         })
     }
 
-    private fun confirmRemove(item: ShelfItem) {
+    private fun confirmRemove(item: ShelfEntry) {
+        val isStory = item.contentType == "STORY"
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("移出书架")
-            .setMessage("把《${item.title}》移出书架？阅读进度与笔记会保留。")
+            .setTitle(if (isStory) "取消收藏" else "移出书架")
+            .setMessage(
+                if (isStory) {
+                    "取消收藏《${item.title}》？阅读进度会保留。"
+                } else {
+                    "把《${item.title}》移出书架？阅读进度与笔记会保留。"
+                }
+            )
             .setNegativeButton("取消", null)
-            .setPositiveButton("移出") { _, _ ->
+            .setPositiveButton(if (isStory) "取消收藏" else "移出") { _, _ ->
                 lifecycleScope.launch {
                     try {
-                        Api.removeShelf(item.bookId)
-                        toast("已移出书架")
+                        if (isStory) Api.toggleStoryFavorite(item.contentId) else Api.removeShelf(item.contentId)
+                        toast(if (isStory) "已取消收藏" else "已移出书架")
                         load()
                     } catch (e: Exception) {
                         toast(e.message ?: "操作失败")

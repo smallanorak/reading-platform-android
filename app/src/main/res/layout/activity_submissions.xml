@@ -27,7 +27,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="我的投稿"
+            android:text="我的上传"
             android:textColor="@color/text_primary"
             android:textSize="17sp"
             android:textStyle="bold" />
@@ -37,7 +37,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:padding="8dp"
-            android:text="我要投稿"
+            android:text="上传图书"
             android:textColor="@color/brand"
             android:textSize="14sp"
             android:textStyle="bold" />
@@ -74,7 +74,7 @@
                 android:lineSpacingExtra="6dp"
                 android:paddingStart="32dp"
                 android:paddingEnd="32dp"
-                android:text="还没有投稿\n把手里拥有的电子书传上来，审核通过即可上架"
+                android:text="还没有上传\\n把手里拥有的电子书传上来，审核通过即可上架"
                 android:textColor="@color/text_tertiary"
                 android:textSize="14sp"
                 android:visibility="gone" />

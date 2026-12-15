@@ -77,6 +77,7 @@ class BookDetailActivity : AppCompatActivity() {
                 detail = data
                 binding.tvBookTitle.text = data.title
                 binding.tvTitle.text = data.title
+                binding.tvBadge.bindBadge(BadgeKind.ofBook(data.sourceType))
                 binding.tvAuthor.text = listOfNotNull(data.author, data.publisher).joinToString(" · ")
                 binding.tvMeta.text = buildString {
                     append(data.categoryName ?: "未分类")

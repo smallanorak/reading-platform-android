@@ -25,6 +25,9 @@ class MineFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         binding.btnRegister.setOnClickListener { register() }
+        binding.btnNotes.setOnClickListener {
+            startActivity(android.content.Intent(requireContext(), NotesActivity::class.java))
+        }
         binding.btnMyReviews.setOnClickListener {
             startActivity(android.content.Intent(requireContext(), MyReviewsActivity::class.java))
         }
@@ -61,7 +64,7 @@ class MineFragment : Fragment() {
         } else {
             "注册用户（书架、笔记、下载已开启）"
         }
-        binding.btnRegister.text = if (Session.isGuest()) "登录 / 注册账号" else "修改昵称"
+        binding.btnRegister.text = if (Session.isGuest()) "登录" else "改昵称"
     }
 
     private fun register() {

@@ -33,6 +33,8 @@ class StoryListActivity : AppCompatActivity() {
     private var page = 1
     private var hasMore = false
     private var loading = false
+    /** 创作中心分栏：null=全部，其余是服务端状态名 */
+    private var statusFilter: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,17 +44,33 @@ class StoryListActivity : AppCompatActivity() {
 
         binding.btnBack.setOnClickListener { finish() }
         binding.tvTitle.text = when (mode) {
-            MODE_MINE -> "我的故事"
-            MODE_FAVORITE -> "故事收藏"
-            else -> "故事"
+            MODE_MINE -> "创作中心"
+            MODE_FAVORITE -> "原创收藏"
+            else -> "原创"
         }
-        binding.btnAction.text = if (mode == MODE_PUBLIC) "写故事" else "写故事"
+        binding.btnAction.text = "写故事"
         binding.btnAction.setOnClickListener {
             if (Session.isGuest()) {
                 promptRegister(this, lifecycleScope) { startWrite(null) }
             } else {
                 startWrite(null)
             }
+        }
+
+        val tabs = listOf(binding.tabAll, binding.tabSerial, binding.tabFinished, binding.tabDraft)
+        if (mode == MODE_MINE) {
+            binding.statusBar.visibility = View.VISIBLE
+            bindSegmentTabs(tabs, 0)
+            val statuses = listOf(null, "SERIALIZING", "FINISHED", "DRAFT")
+            tabs.forEachIndexed { index, tab ->
+                tab.setOnClickListener {
+                    statusFilter = statuses[index]
+                    bindSegmentTabs(tabs, index)
+                    load(reset = true)
+                }
+            }
+        } else {
+            binding.statusBar.visibility = View.GONE
         }
 
         val lm = LinearLayoutManager(this)
@@ -90,7 +108,7 @@ class StoryListActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 val data = when (mode) {
-                    MODE_MINE -> Api.myStories(page, 20)
+                    MODE_MINE -> Api.myStories(page, 20, statusFilter)
                     MODE_FAVORITE -> Api.favoriteStories(page, 20)
                     else -> Api.stories(page, 20)
                 }

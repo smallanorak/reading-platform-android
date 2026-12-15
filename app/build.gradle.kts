@@ -13,8 +13,8 @@ android {
         applicationId = "com.reading.platform.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 16
-        versionName = "1.7.7"
+        versionCode = 17
+        versionName = "1.7.8"
 
         // 线上服务地址；用 -PapiBase=... 可在打包时覆盖
         val apiBase = (project.findProperty("apiBase") as String?)

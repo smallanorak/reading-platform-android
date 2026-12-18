@@ -4,13 +4,13 @@
 
 ## 下载与线上环境
 
-安装包发布地址：<http://www.nohub.site/reading/app/>（页面自动探测 APK 是否已上传）
+安装包发布地址：<https://www.nohub.site/reading/app/>（页面自动探测 APK 是否已上传）
 
 | 用途 | 地址 |
 |---|---|
-| 安卓下载页 | http://www.nohub.site/reading/app/ |
-| APP 接口 | http://www.nohub.site/reading/api/app/** |
-| 管理后台 | http://www.nohub.site/reading/ |
+| 安卓下载页 | https://www.nohub.site/reading/app/ |
+| APP 接口 | https://www.nohub.site/reading/api/app/** |
+| 管理后台 | https://www.nohub.site/reading/ |
 
 **手机扫码下载安卓版：**
 

@@ -16,13 +16,30 @@
 
 ![安卓版下载二维码](docs/download-qrcode.png)
 
-APK 命名固定为 `reading-platform.apk`，放到服务器 `/var/www/reading-app/` 下即可被下载页识别，无需改页面。
+APK 命名固定为 `reading-platform.apk`，实际对外提供下载的是 `/var/www/reading-files/reading-platform.apk`（nginx 里 `/reading/app/reading-platform.apk` 单独 alias 到它），换包时两个目录一起换，避免下载页拿到旧包。
 
 ## 状态
 
-当前 `versionCode 18 / 1.8.0`，已上线。底部三个 Tab（书城 / 书架 / 我），书城分「图书 | 原创」双频道，笔记与书签收进「我」；原创与图书共用一套阅读进度。
+当前 `versionCode 19 / 1.8.1`，已上线。底部三个 Tab（书城 / 书架 / 我），书城分「图书 | 原创」双频道，笔记与书签收进「我」；原创与图书共用一套阅读进度。
 
 ![应用图标](docs/app-icon.png)
+
+## 界面预览
+
+全部截图见 [docs/界面截图.md](docs/界面截图.md)（1.8.1 实跑，共 16 张）。
+
+| 书城（图书 / 原创） | 书架 | 阅读器 | 我的 |
+|---|---|---|---|
+| ![书城图书频道](docs/screenshots/v180-01-store-books.png) | ![书架](docs/screenshots/v180-03-shelf.png) | ![阅读器](docs/screenshots/v180-11-reader.png) | ![我的](docs/screenshots/v180-04-mine.png) |
+
+| 图书详情 | 原创详情 | 创作中心 | 我要投稿 |
+|---|---|---|---|
+| ![图书详情](docs/screenshots/v180-10-detail.png) | ![原创详情](docs/screenshots/v180-13-story-detail.png) | ![创作中心](docs/screenshots/v180-07-create-center.png) | ![我要投稿](docs/screenshots/v180-16-upload-book.png) |
+
+### 1.8.1 修掉「我的」里两个入口闪退
+
+- 补注册 `NotesActivity`、`SearchActivity`：「我 → 笔记与书签」和书城搜索框进入搜索页不再抛 `ActivityNotFoundException`；
+- 版本升到 `1.8.1 / versionCode 19`，下载页 `reading-platform.apk` 同步换成这个包。
 
 ### 1.8.0 内容体系与移动端信息架构
 

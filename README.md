@@ -24,7 +24,7 @@
 | APP 接口 | https://www.nohub.site/reading/api/app/** |
 | 管理后台 | https://www.nohub.site/reading/ |
 
-APK 命名固定为 `reading-platform.apk`，服务器上实际对外提供下载的是 `/var/www/reading-files/reading-platform.apk`（nginx 里 `/reading/app/reading-platform.apk` 单独 alias 到它），换包时两个目录一起换，避免下载页拿到旧包。GitHub Release 的资产名同样是 `reading-platform.apk`，两处对应同一份签名包。
+APK 命名固定为 `reading-platform.apk`，GitHub Release 与自有下载页提供同一份签名包，覆盖安装不会因签名不一致被系统拦下。
 
 ## 安装
 
@@ -139,3 +139,7 @@ RELEASE_KEY_PASSWORD=***
 
 - `../reading-platform-server` — 后端服务
 - `../reading-platform-admin` — 管理后台
+
+## 许可
+
+[MIT](LICENSE)

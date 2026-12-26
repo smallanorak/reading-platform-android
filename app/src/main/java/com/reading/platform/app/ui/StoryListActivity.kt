@@ -15,15 +15,13 @@ import com.reading.platform.app.databinding.ActivityStoriesBinding
 import kotlinx.coroutines.launch
 
 /**
- * 故事列表。三种模式共用一套界面：
- * MODE_PUBLIC 书城故事、MODE_MINE 我的故事、MODE_FAVORITE 我的收藏。
+ * 故事列表。两种模式共用一套界面：MODE_PUBLIC 书城故事、MODE_MINE 我的故事。
  */
 class StoryListActivity : AppCompatActivity() {
 
     companion object {
         const val MODE_PUBLIC = "public"
         const val MODE_MINE = "mine"
-        const val MODE_FAVORITE = "favorite"
         const val EXTRA_MODE = "mode"
     }
 
@@ -45,7 +43,6 @@ class StoryListActivity : AppCompatActivity() {
         binding.btnBack.setOnClickListener { finish() }
         binding.tvTitle.text = when (mode) {
             MODE_MINE -> "创作中心"
-            MODE_FAVORITE -> "原创收藏"
             else -> "原创"
         }
         binding.btnAction.text = "写故事"
@@ -109,7 +106,6 @@ class StoryListActivity : AppCompatActivity() {
             try {
                 val data = when (mode) {
                     MODE_MINE -> Api.myStories(page, 20, statusFilter)
-                    MODE_FAVORITE -> Api.favoriteStories(page, 20)
                     else -> Api.stories(page, 20)
                 }
                 val list = data?.list.orEmpty()

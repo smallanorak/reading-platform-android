@@ -129,7 +129,7 @@ data class ShelfEntry(
     val progressPct: String? = null,
     val finished: Boolean = false,
     val lastReadAt: String? = null,
-    /** 加入书架／收藏的时间（服务端 addedAt），书架「最近加入」排序用 */
+    /** 加入书架的时间（服务端 addedAt），书架「最近加入」排序用 */
     val addedAt: String? = null
 )
 
@@ -277,8 +277,8 @@ data class StoryItem(
     val chapterCount: Int = 0,
     val wordCount: Int = 0,
     val readCount: Int = 0,
-    val favoriteCount: Int = 0,
-    val favorited: Boolean = false,
+    /** 当前用户是否已加入书架 */
+    val inShelf: Boolean = false,
     val lastChapterAt: String? = null,
     val createdAt: String? = null
 )
@@ -304,8 +304,8 @@ data class StoryDetail(
     val chapterCount: Int = 0,
     val wordCount: Int = 0,
     val readCount: Int = 0,
-    val favoriteCount: Int = 0,
-    val favorited: Boolean = false,
+    /** 当前用户是否已加入书架 */
+    val inShelf: Boolean = false,
     val own: Boolean = false,
     val authorNickname: String? = null,
     val lastChapterAt: String? = null,
@@ -328,11 +328,6 @@ data class PublishResult(
     val status: String = "",
     val message: String? = null,
     val riskHits: List<String> = emptyList()
-)
-
-data class FavoriteResult(
-    val favorited: Boolean = false,
-    val favoriteCount: Int = 0
 )
 
 /** 跨类型搜索的一段结果 */

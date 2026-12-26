@@ -137,13 +137,13 @@
                             android:text="开始阅读" />
 
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnFavorite"
+                            android:id="@+id/btnShelf"
                             style="@style/Widget.Material3.Button.OutlinedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="10dp"
                             android:layout_weight="1"
-                            android:text="收藏" />
+                            android:text="加入书架" />
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>

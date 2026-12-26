@@ -29,7 +29,7 @@ APK 命名固定为 `reading-platform.apk`，GitHub Release 与自有下载页�
 ## 安装
 
 - 系统要求：Android 8.0 及以上（minSdk 26）
-- 安装包 6.09 MB，扫码或直接下载后安装
+- 安装包 6.10 MB，扫码或直接下载后安装
 - 首次安装需允许「安装未知来源应用」
 - 覆盖旧版要求同一签名（同一 keystore 打的包），跨签名请先卸载
 - 首次打开以游客身份进入书城，注册后可同步书架与阅读进度
@@ -38,13 +38,23 @@ APK 命名固定为 `reading-platform.apk`，GitHub Release 与自有下载页�
 
 ![应用图标](docs/app-icon.png)
 
-全部截图见 [docs/界面截图.md](docs/界面截图.md)（1.9.2、1.9.1 与 1.8.x 实际运行截图，共 23 张）。
+全部截图见 [docs/界面截图.md](docs/界面截图.md)（1.9.3、1.9.2、1.9.1 与 1.8.x 实际运行截图，共 36 张）。
 
-1.9.2 书架排序、搜索与原创网格（模拟器实拍）：
+1.9.3 原创与图书同一套书架语义（模拟器实拍）：
 
-| 书架三档排序 | 搜索结果分段 | 原创两列网格 |
+| 原创网格「已在书架」 | 详情「已在书架」 | 书架含原创 |
 |---|---|---|
-| ![书架排序](docs/screenshots/v192-01-shelf-sort.png) | ![搜索结果](docs/screenshots/v192-02-search.png) | ![原创网格](docs/screenshots/v192-03-origin-grid.png) |
+| ![原创网格](docs/screenshots/v193-02-origin-grid-inshelf.png) | ![详情已在书架](docs/screenshots/v193-03-story-detail-inshelf.png) | ![书架](docs/screenshots/v193-05-shelf-with-story.png) |
+
+| 长按菜单 | 移出确认 | 我的页无原创收藏 |
+|---|---|---|
+| ![长按菜单](docs/screenshots/v193-06-shelf-longpress.png) | ![移出确认](docs/screenshots/v193-07-shelf-remove-confirm.png) | ![我的页](docs/screenshots/v193-09-mine-no-favorite.png) |
+
+1.9.2 书架排序、搜索与账号（模拟器实拍）：
+
+| 书架三档排序 | 搜索结果分段 | 退出登录 |
+|---|---|---|
+| ![书架排序](docs/screenshots/v192-01-shelf-sort.png) | ![搜索结果](docs/screenshots/v192-02-search.png) | ![退出登录](docs/screenshots/v192-04-logout.png) |
 
 1.9.1 书城首屏与详情页（模拟器实拍）：
 
@@ -62,7 +72,7 @@ APK 命名固定为 `reading-platform.apk`，GitHub Release 与自有下载页�
 
 ## 版本
 
-当前 **v1.9.2**（2026-12-26）· [更新说明](docs/发版记录.md) · [该版本安装包](https://github.com/smallanorak/reading-platform-android/releases/tag/v1.9.2)
+当前 **v1.9.3**（2026-12-26）· [更新说明](docs/发版记录.md) · [该版本安装包](https://github.com/smallanorak/reading-platform-android/releases/tag/v1.9.3)
 
 ## 技术栈
 
@@ -104,7 +114,7 @@ $env:GRADLE_USER_HOME='D:\Android\gradle-home'   # 默认 C 盘缓存会 AccessD
 & 'D:\Android\gradle\gradle-8.7\bin\gradle.bat' assembleRelease --no-daemon
 ```
 
-产物：`app/build/outputs/apk/release/app-release.apk`（约 5.6MB）。
+产物：`app/build/outputs/apk/release/app-release.apk`（约 6.1MB）。
 
 发布签名不写进仓库：在仓库根的 `local.properties`（已被 `.gitignore` 忽略）里配置，或用同名环境变量：
 

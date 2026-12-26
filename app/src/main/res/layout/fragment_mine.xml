@@ -218,18 +218,6 @@
                         android:text="我的上传"
                         android:textColor="@color/text_primary"
                         android:textSize="15sp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnFavoriteStories"
-                        style="@style/Widget.Material3.Button.TextButton"
-                        android:layout_width="match_parent"
-                        android:layout_height="46dp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:gravity="start|center_vertical"
-                        android:text="原创收藏"
-                        android:textColor="@color/text_primary"
-                        android:textSize="15sp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

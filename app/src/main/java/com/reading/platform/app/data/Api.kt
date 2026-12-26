@@ -278,6 +278,13 @@ object Api {
     /** 1.8.0 书架聚合：图书 + 原创一列返回 */
     suspend fun shelfAll(): ShelfAll? = call("GET", "/app/shelf/all", null, ShelfAll::class.java)
 
+    /** 最近阅读（不限是否已在书架）；书架只展示主动加入的内容，阅读历史走这里 */
+    suspend fun recentReading(limit: Int = 10): List<ShelfEntry>? =
+        call(
+            "GET", "/app/reading/recent?limit=$limit", null,
+            TypeToken.getParameterized(List::class.java, ShelfEntry::class.java).type
+        )
+
     suspend fun addShelf(bookId: String) = postVoid("/app/shelf/$bookId")
 
     suspend fun removeShelf(bookId: String) {

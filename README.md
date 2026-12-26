@@ -38,7 +38,7 @@ APK 命名固定为 `reading-platform.apk`，GitHub Release 与自有下载页�
 
 ![应用图标](docs/app-icon.png)
 
-全部截图见 [docs/界面截图.md](docs/界面截图.md)（版本 1.8.1 实际运行截图，共 16 张）。
+全部截图见 [docs/界面截图.md](docs/界面截图.md)（1.8.x 实际运行截图，共 16 张）。
 
 | 书城（图书 / 原创） | 书架 | 阅读器 | 我的 |
 |---|---|---|---|
@@ -50,7 +50,7 @@ APK 命名固定为 `reading-platform.apk`，GitHub Release 与自有下载页�
 
 ## 版本
 
-当前 **v1.8.1**（2026-12-26）· [更新说明](docs/发版记录.md) · [该版本安装包](https://github.com/smallanorak/reading-platform-android/releases/tag/v1.8.1)
+当前 **v1.9.0**（2026-12-26）· [更新说明](docs/发版记录.md) · [该版本安装包](https://github.com/smallanorak/reading-platform-android/releases/tag/v1.9.0)
 
 ## 技术栈
 

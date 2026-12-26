@@ -23,12 +23,12 @@ class SearchActivity : AppCompatActivity() {
     }
 
     private lateinit var binding: ActivitySearchBinding
-    private val bookAdapter = BookAdapter { book ->
+    private val bookAdapter = BookAdapter({ book ->
         startActivity(Intent(this, BookDetailActivity::class.java).apply {
             putExtra(BookDetailActivity.EXTRA_ID, book.id)
             putExtra(BookDetailActivity.EXTRA_TITLE, book.title)
         })
-    }
+    }, compact = true)
     private val storyAdapter = StoryAdapter { story ->
         startActivity(Intent(this, StoryDetailActivity::class.java).putExtra("storyId", story.id))
     }
@@ -39,7 +39,7 @@ class SearchActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         binding.btnBack.setOnClickListener { finish() }
-        binding.rvBooks.layoutManager = GridLayoutManager(this, 3)
+        binding.rvBooks.layoutManager = GridLayoutManager(this, 4)
         binding.rvBooks.adapter = bookAdapter
         binding.rvStories.layoutManager = LinearLayoutManager(this)
         binding.rvStories.adapter = storyAdapter

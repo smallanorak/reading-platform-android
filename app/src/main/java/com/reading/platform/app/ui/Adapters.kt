@@ -35,7 +35,14 @@ interface BookItemsSource {
     val count: Int
 }
 
-class BookAdapter(private val onClick: (BookItem) -> Unit) :
+/**
+ * 书城网格：四列缩略图 + 单行书名。[compact] 为紧凑模式，去掉作者行、标题压到一行，
+ * 避免四列宽度下文字挤成两行参差。
+ */
+class BookAdapter(
+    private val onClick: (BookItem) -> Unit,
+    private val compact: Boolean = false
+) :
     RecyclerView.Adapter<BookAdapter.Holder>(), BookItemsSource {
 
     private val items = mutableListOf<BookItem>()
@@ -66,6 +73,15 @@ class BookAdapter(private val onClick: (BookItem) -> Unit) :
         val book = items[position]
         holder.binding.tvTitle.text = book.title
         holder.binding.tvAuthor.text = book.author
+        if (compact) {
+            // 四列时作者行只会挤成省略号，直接不显示；标题单行，字号压到 12sp
+            holder.binding.tvAuthor.visibility = android.view.View.GONE
+            holder.binding.tvTitle.maxLines = 1
+            holder.binding.tvTitle.textSize = 12f
+        } else {
+            holder.binding.tvAuthor.visibility = android.view.View.VISIBLE
+            holder.binding.tvTitle.maxLines = 2
+        }
         holder.binding.tvBadge.bindBadge(BadgeKind.ofBook(book.sourceType))
         holder.binding.root.setOnClickListener { onClick(book) }
         val cover = Api.absolute(book.coverUrl)

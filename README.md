@@ -113,15 +113,11 @@ APK 命名固定为 `reading-platform.apk`，实际对外提供下载的是 `/va
 ### 1.2.0 用户投稿
 
 - 我的页新增「我的投稿」入口，列表按待审核 / 已通过 / 已驳回 / 已撤回区分，卡片展示分类·格式·大小·章数与提交时间。
-- 投稿表单：系统文件选择器选 EPUB/PDF（≤200MB）→ 书名、作者、末级分类下拉、简介、联系方式 → 勾选版权承诺 → 提交；上传带进度弹窗。
+- 投稿表单：系统文件选择器选 EPUB / TXT（≤100MB）→ 书名、作者、末级分类下拉、简介、联系方式 → 勾选版权承诺 → 提交；上传带进度弹窗。PDF 仅为历史存量书籍在 App 内阅读，不进入新投稿格式。
 - 卡片操作：待审可撤回，驳回可看原因并「重新投稿」（复用原文件与元信息，改完直接重提），通过可「去看看」直达书籍详情。
 - 状态配色：待审 warn、通过 success、驳回 danger，各带浅底 chip。
 
 截图：`docs/screenshots/v120-*`。
-
-### 1.1.0 书城分区 + 书评
-
-1.1.0 在 1.0.1 基础上新增书城分区与书评/读书心得闭环，原有阅读、书架、笔记、下载链路回归通过。
 
 ### 1.0.1 视觉改版
 
@@ -151,7 +147,7 @@ Kotlin 1.9.24 / AGP 8.5.2 / Gradle 8.7 / compileSdk 34 / minSdk 26 / View 体系
 
 单 module，`app/src/main/java/com/reading/platform/app/`：
 
-``
+```text
 App.kt                 全局初始化（设备号、会话）
 data/Session.kt        令牌、设备号、字号/夜间等本地设置
 data/Models.kt         接口 DTO
@@ -165,18 +161,18 @@ ui/MineFragment.kt     我的（注册、服务地址、设置）
 ui/BookDetailActivity.kt  详情（简介、书评、目录、加入书架、下载）
 ui/ReaderActivity.kt      阅读器（WebView 分章、字号、夜间、书签、划线笔记）
 ui/Adapters.kt、ui/Ui.kt  列表适配器与通用 UI 工具
-``
+```
 
 ## 构建
 
 需要 JDK 17、Android SDK（platform 34 / build-tools 34.0.0）。本机开发环境装在 D 盘：
 
-``powershell
+```powershell
 $env:JAVA_HOME='D:\Java\jdk-17'
 $env:ANDROID_HOME='D:\Android\sdk'
 $env:GRADLE_USER_HOME='D:\Android\gradle-home'   # 默认 C 盘缓存会 AccessDenied，必须改到 D 盘
 & 'D:\Android\gradle\gradle-8.7\bin\gradle.bat' assembleRelease --no-daemon
-``
+```
 
 产物：`app/build/outputs/apk/release/app-release.apk`（约 5.6MB）。
 
@@ -204,13 +200,11 @@ RELEASE_KEY_PASSWORD=***
 截图在 `docs/screenshots/`：书城 → 详情 → 阅读器（EPUB 分章、夜间模式）→ 书架 → 书签/笔记 → 注册 → PDF 下载并打开。
 
 - 注册链路：设备游客态升级为 `USER`，后台「C 端用户」可查到；
-- PDF 书籍（26 本，`chapterCount=0`）详情页按钮改为「下载阅读」，直接下载后调用系统阅读器打开；
+- PDF 书籍（`chapterCount=0`）详情页按钮改为「下载阅读」，下载后由内置 PDF 阅读器翻页；
 - 下载改为应用内 OkHttp 实现：系统 `DownloadManager` 在 http 明文下会静默失败（目录建成、文件为 0 字节）。
 
 ## 后续
 
-- 书籍封面为空（导入书籍 `cover_url` 为 null），需要后端补封面或 App 用首字母兜底；
-- 部分 EPUB 章节标题解析为「未知」，属后端解析器问题；
 - 可选：引入 Room 做书架与进度本地缓存，弱网下先读缓存再同步。
 
 ## 文档
@@ -218,7 +212,7 @@ RELEASE_KEY_PASSWORD=***
 | 文档 | 内容 |
 |---|---|
 | [docs/读书网P0安卓端技术方案.md](docs/读书网P0安卓端技术方案.md) | 渲染方案、模块能力、离线策略 |
-| [docs/工程结构与模块设计.md](docs/工程结构与模块设计.md) | Gradle 模块、包结构逐文件、JS 桥协议、锚点算法、Room 表 |
+| [docs/工程结构与模块设计.md](docs/工程结构与模块设计.md) | 早期目标架构设计稿（历史记录）；包结构、JS 桥协议、锚点算法可参考，其中多 Module / Hilt / Room 未落地 |
 
 接口口径以 `../reading-platform-server/docs/API接口契约.md` 为准。实际实现与早期契约有差异：
 `GET /api/app/books/{id}/chapters` 直接返回数组；`GET /api/app/books/{id}/download` 返回 `{bookId,fileName,format,size,url,expireSeconds}`；详情无 `inShelf` 字段。

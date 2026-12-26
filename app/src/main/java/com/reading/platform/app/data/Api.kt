@@ -54,6 +54,7 @@ object Api {
                 "GET" -> builder.get()
                 "POST" -> builder.post(payload ?: ByteArray(0).toRequestBody(jsonType))
                 "PUT" -> builder.put(payload ?: ByteArray(0).toRequestBody(jsonType))
+                "PATCH" -> builder.patch(payload ?: ByteArray(0).toRequestBody(jsonType))
                 "DELETE" -> builder.delete()
                 else -> error("unsupported method $method")
             }
@@ -132,8 +133,20 @@ object Api {
     suspend fun chapter(id: String, no: Int): ChapterContent? =
         call("GET", "/app/books/$id/chapters/$no", null, ChapterContent::class.java)
 
-    suspend fun downloadUrl(id: String): DownloadInfo? =
-        call("GET", "/app/books/$id/download", null, DownloadInfo::class.java)
+    // ---------- 离线下载台账 ----------
+
+    suspend fun createDownload(bookId: String): DownloadTask? =
+        call("POST", "/app/downloads", mapOf("bookId" to bookId), DownloadTask::class.java)
+
+    suspend fun downloads(): List<DownloadTask>? =
+        call("GET", "/app/downloads", null, TypeToken.getParameterized(List::class.java, DownloadTask::class.java).type)
+
+    suspend fun reportDownload(taskId: String, status: String?, downloadedSize: Long?) =
+        call<Any>("PATCH", "/app/downloads/$taskId",
+            mapOf("status" to status, "downloadedSize" to downloadedSize), Any::class.java)
+
+    suspend fun deleteDownload(taskId: String) =
+        call<Any>("DELETE", "/app/downloads/$taskId", null, Any::class.java)
 
     suspend fun home(): HomeData? = call("GET", "/app/home", null, HomeData::class.java)
 

@@ -129,6 +129,18 @@
                     android:paddingBottom="4dp">
 
                     <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnOffline"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:gravity="start|center_vertical"
+                        android:text="离线书架"
+                        android:textColor="@color/text_primary"
+                        android:textSize="15sp" />
+
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnNotes"
                         style="@style/Widget.Material3.Button.TextButton"
                         android:layout_width="match_parent"

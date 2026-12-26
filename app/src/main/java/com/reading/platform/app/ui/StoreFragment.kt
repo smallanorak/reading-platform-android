@@ -35,12 +35,14 @@ class StoreFragment : Fragment() {
     private val bookAdapter = BookAdapter({ book -> openDetail(book) }, compact = true)
     private val bookListAdapter = BookListAdapter { book -> openDetail(book) }
     private val originAdapter = StoryAdapter { story -> openStory(story) }
+    /** 继续阅读常驻条：与分类筛选、布局切换无关，单独一份适配器 */
+    private val continueAdapter = ContinueRowAdapter { continueReading(it) }
     private val headerAdapter by lazy {
         StoreHeaderAdapter(
             onBook = { openDetail(it) },
-            onContinue = { continueReading(it) },
-            onCategory = { id, _ -> openCategory(id) }
-        )
+            onCategory = { id, _ -> openCategory(id) },
+            onToggleExpanded = { expanded -> setPromoExpanded(expanded) }
+        ).apply { this.expanded = Session.promoExpanded() }
     }
 
     private var channel = CHANNEL_BOOK
@@ -82,6 +84,10 @@ class StoreFragment : Fragment() {
         applyViewMode()
         binding.btnToggleLayout.setOnClickListener { toggleViewMode() }
         binding.swipe.setOnRefreshListener { loadBooks(reset = true) }
+
+        binding.rvContinue.layoutManager =
+            LinearLayoutManager(requireContext(), RecyclerView.HORIZONTAL, false)
+        binding.rvContinue.adapter = continueAdapter
 
         binding.rvOrigin.layoutManager = LinearLayoutManager(requireContext())
         binding.rvOrigin.adapter = originAdapter
@@ -173,17 +179,42 @@ class StoreFragment : Fragment() {
 
     private fun refreshHeader() {
         if (Session.isGuest()) {
-            headerAdapter.submit(null, emptyList())
+            headerAdapter.submit(null)
+            renderContinue(emptyList())
             return
         }
         lifecycleScope.launch {
             runCatching {
-                val home = runCatching { Api.home() }.getOrNull()
                 // 继续阅读取最近阅读，不要求已在书架；书架是主动收藏，两者数据分开
-                val reading = runCatching { Api.recentReading(10) }.getOrNull().orEmpty()
-                headerAdapter.submit(home, reading)
+                val reading = runCatching { Api.recentReading(CONTINUE_LIMIT * 2) }.getOrNull().orEmpty()
+                renderContinue(reading)
+                val home = runCatching { Api.home() }.getOrNull()
+                headerAdapter.submit(home)
             }
         }
+    }
+
+    /** 只显示真正读过（有章节）的书，正在读的排在已读完的前面 */
+    private fun renderContinue(list: List<ShelfEntry>) {
+        val items = list
+            .filter { (it.chapterNo ?: 0) > 0 }
+            .sortedBy { if (it.finished) 1 else 0 }
+            .take(CONTINUE_LIMIT)
+        continueAdapter.submit(items)
+        binding.continueBar.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
+        if (items.isEmpty()) return
+        // 展开折叠卡会撑高首屏，跨度要跟着重算
+        invalidateSpans()
+    }
+
+    private fun setPromoExpanded(expanded: Boolean) {
+        Session.setPromoExpanded(expanded)
+        headerAdapter.expanded = expanded
+        if (expanded) {
+            // 展开后保证卡在列表里（分类页下没有卡，不会触发）
+            showHeader(true)
+        }
+        invalidateSpans()
     }
 
     private fun loadCategories() {
@@ -296,9 +327,13 @@ class StoreFragment : Fragment() {
         val isGrid = viewMode == MODE_GRID
         binding.rvBooks.layoutManager = if (isGrid) grid else LinearLayoutManager(requireContext())
         val active = if (viewMode == MODE_LIST) bookListAdapter else bookAdapter
-        val concat = ConcatAdapter(headerAdapter, active)
+        // 分区条目只在无分类筛选时出现；切布局重建 adapter 也要按当前筛选状态决定，
+        // 否则分类页一按切换按钮，首页分区会重新冒出来和结果列表混在一起
+        val wantHeader = headerVisible && categoryId == null
+        val concat = if (wantHeader) ConcatAdapter(headerAdapter, active) else ConcatAdapter(active)
         concatAdapter = concat
         binding.rvBooks.adapter = concat
+        headerVisible = wantHeader
         invalidateSpans()
         active.submit(currentBooks)
         updateToggleIcon()
@@ -430,6 +465,8 @@ class StoreFragment : Fragment() {
         const val CHANNEL_ORIGIN = 1
         /** 网格模式：四列小图标，不是整行大卡 */
         const val GRID_COLUMNS = 4
+        /** 继续阅读最多展示条数 */
+        const val CONTINUE_LIMIT = 5
         const val MODE_GRID = "GRID"
         const val MODE_LIST = "LIST"
     }

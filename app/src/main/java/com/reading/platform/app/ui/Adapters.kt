@@ -10,6 +10,7 @@ import com.reading.platform.app.R
 import com.reading.platform.app.data.Api
 import com.reading.platform.app.data.BookItem
 import com.reading.platform.app.data.HomeData
+import com.reading.platform.app.data.HomeSection
 import com.reading.platform.app.data.NoteItem
 import com.reading.platform.app.data.ReviewItem
 import com.reading.platform.app.data.ShelfEntry
@@ -20,7 +21,9 @@ import com.reading.platform.app.data.SubmissionItem
 import com.reading.platform.app.databinding.ItemBookBinding
 import com.reading.platform.app.databinding.ItemBookListBinding
 import com.reading.platform.app.databinding.ItemBookRowBinding
+import com.reading.platform.app.databinding.ItemContinueBinding
 import com.reading.platform.app.databinding.ItemNoteBinding
+import com.reading.platform.app.databinding.ItemPromoCardBinding
 import com.reading.platform.app.databinding.ItemReviewBinding
 import com.reading.platform.app.databinding.ItemShelfBinding
 import com.reading.platform.app.databinding.ItemStoreSectionsBinding
@@ -228,7 +231,7 @@ class ShelfEntryAdapter(
                 b.tvProgress.setTextColor(ContextCompat.getColor(ctx, R.color.brand))
             }
             pct > 0.0 -> {
-                b.tvProgress.text = "第 ${item.chapterNo ?: 1} 章 · ${String.format("%.0f", pct)}%"
+                b.tvProgress.text = ProgressText.chapter(item.progressPct, item.chapterNo)
                 b.tvProgress.setTextColor(ContextCompat.getColor(ctx, R.color.brand))
             }
             else -> {
@@ -333,7 +336,7 @@ class BookRowAdapter(private val onClick: (BookItem) -> Unit) :
 }
 
 /**
- * 「继续阅读」横滑：带阅读进度，点击直接跳到上次章节。
+ * 「继续阅读」常驻条：紧凑横排卡（小封面 + 书名 + 进度），点击直接跳到上次章节。
  */
 class ContinueRowAdapter(private val onClick: (ShelfEntry) -> Unit) :
     RecyclerView.Adapter<ContinueRowAdapter.Holder>() {
@@ -347,7 +350,7 @@ class ContinueRowAdapter(private val onClick: (ShelfEntry) -> Unit) :
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-        val binding = ItemBookRowBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        val binding = ItemContinueBinding.inflate(LayoutInflater.from(parent.context), parent, false)
         return Holder(binding)
     }
 
@@ -357,72 +360,119 @@ class ContinueRowAdapter(private val onClick: (ShelfEntry) -> Unit) :
         val item = items[position]
         val b = holder.binding
         b.tvTitle.text = item.title
-        val pct = item.progressPct?.toDoubleOrNull() ?: 0.0
         b.tvMeta.text = if (item.contentType == "STORY") {
             "第 ${item.chapterNo ?: 1} 章 · 共 ${item.chapterCount} 章"
-        } else if (pct <= 0.0) {
-            "未开始"
         } else {
-            "已读 ${String.format("%.0f", pct)}%"
+            ProgressText.chapter(item.progressPct, item.chapterNo)
         }
         bindCover(b.coverBox, b.ivCover, b.tvInitial, item.title, Api.absolute(item.coverUrl))
-        b.tvBadge.bindBadge(BadgeKind.of(item.badge))
         b.root.setOnClickListener { onClick(item) }
     }
 
-    class Holder(val binding: ItemBookRowBinding) : RecyclerView.ViewHolder(binding.root)
+    class Holder(val binding: ItemContinueBinding) : RecyclerView.ViewHolder(binding.root)
 }
 
 /**
- * 书城首屏分区容器：继续阅读 / 猜你喜欢 / 各一级分类精选。
- * 用单条目承载整块分区，交给 ConcatAdapter 与下方三列网格共存，
- * spanSizeLookup 里把这一条占满 3 列。
+ * 书城首屏「为你精选」折叠卡：默认折一行，让明细列表在首屏就能看到书；
+ * 展开后露出猜你喜欢横滑与分类快捷入口。
+ * 「继续阅读」已抽成独立常驻条（不随分类筛选消失），不再由这里渲染。
  */
 class StoreHeaderAdapter(
     private val onBook: (BookItem) -> Unit,
-    private val onContinue: (ShelfEntry) -> Unit,
-    private val onCategory: (String, String) -> Unit
+    private val onCategory: (String, String) -> Unit,
+    private val onToggleExpanded: (Boolean) -> Unit
 ) : RecyclerView.Adapter<StoreHeaderAdapter.Holder>() {
 
     private var home: HomeData? = null
-    private var continueItems: List<ShelfEntry> = emptyList()
 
-    fun submit(home: HomeData?, continueList: List<ShelfEntry>) {
+    var expanded: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            if (!isEmpty()) notifyItemChanged(0)
+        }
+
+    fun submit(home: HomeData?) {
         this.home = home
-        this.continueItems = continueList
         notifyDataSetChanged()
     }
 
-    fun isEmpty(): Boolean = continueItems.isEmpty() && home?.recommended.isNullOrEmpty() && home?.sections.isNullOrEmpty()
+    fun isEmpty(): Boolean = home?.recommended.isNullOrEmpty() && home?.sections.isNullOrEmpty()
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-        val binding = ItemStoreSectionsBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        val binding = ItemPromoCardBinding.inflate(LayoutInflater.from(parent.context), parent, false)
         return Holder(binding)
     }
 
     override fun getItemCount(): Int = if (isEmpty()) 0 else 1
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
-        render(holder.binding.llSections)
+        val b = holder.binding
+        val recommended = home?.recommended.orEmpty()
+        val sections = home?.sections.orEmpty()
+
+        b.tvPromoSummary.text = buildList {
+            if (recommended.isNotEmpty()) add("猜你喜欢")
+            if (sections.isNotEmpty()) add("${sections.size} 个分类精选")
+        }.joinToString(" · ")
+
+        b.btnPromoToggle.text = if (expanded) "收起" else "展开"
+        b.btnPromoToggle.setOnClickListener { onToggleExpanded(!expanded) }
+        b.root.setOnClickListener { if (!expanded) onToggleExpanded(true) }
+
+        if (expanded) {
+            b.llSections.visibility = View.VISIBLE
+            render(b.llSections)
+        } else {
+            b.llSections.removeAllViews()
+            b.llSections.visibility = View.GONE
+        }
     }
 
     private fun render(container: android.widget.LinearLayout) {
         container.removeAllViews()
-        val data = home
-        if (continueItems.isNotEmpty()) {
-            addSection(container, "继续阅读", null, ContinueRowAdapter(onContinue).apply { submit(continueItems) })
-        }
-        val recommended = data?.recommended.orEmpty()
+        val recommended = home?.recommended.orEmpty()
         if (recommended.isNotEmpty()) {
             addSection(container, "猜你喜欢", null, BookRowAdapter(onBook).apply { submit(recommended) })
         }
-        data?.sections.orEmpty().forEach { section ->
-            addSection(
-                container, section.categoryName,
-                { onCategory(section.categoryId, section.categoryName) },
-                BookRowAdapter(onBook).apply { submit(section.books) }
-            )
+        val sections = home?.sections.orEmpty()
+        if (sections.isNotEmpty()) {
+            addCategoryChips(container, sections)
         }
+    }
+
+    /** 展开区的分类快捷入口：点一下等于选中该分类，比逐排横滑更省高度 */
+    private fun addCategoryChips(
+        container: android.widget.LinearLayout,
+        sections: List<HomeSection>
+    ) {
+        val ctx = container.context
+        val density = ctx.resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+
+        container.addView(android.widget.TextView(ctx).apply {
+            text = "分类精选"
+            textSize = 15f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(ctx.getColor(R.color.text_primary))
+            setPadding(dp(7), dp(14), dp(7), dp(6))
+        })
+
+        val group = com.google.android.material.chip.ChipGroup(ctx).apply {
+            isSingleLine = false
+            setPadding(dp(4), 0, dp(4), dp(4))
+        }
+        sections.forEach { section ->
+            val chip = com.google.android.material.chip.Chip(ctx).apply {
+                text = section.categoryName
+                isCheckable = false
+                isClickable = true
+                textSize = 13f
+                setOnClickListener { onCategory(section.categoryId, section.categoryName) }
+            }
+            group.addView(chip)
+        }
+        container.addView(group)
     }
 
     private fun addSection(
@@ -438,11 +488,11 @@ class StoreHeaderAdapter(
         val head = android.widget.LinearLayout(ctx).apply {
             orientation = android.widget.LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
-            setPadding(dp(7), dp(18), dp(7), dp(8))
+            setPadding(dp(7), dp(12), dp(7), dp(8))
         }
         head.addView(android.widget.TextView(ctx).apply {
             text = title
-            textSize = 17f
+            textSize = 15f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setTextColor(ctx.getColor(R.color.text_primary))
             layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -470,7 +520,7 @@ class StoreHeaderAdapter(
         ))
     }
 
-    class Holder(val binding: ItemStoreSectionsBinding) : RecyclerView.ViewHolder(binding.root)
+    class Holder(val binding: ItemPromoCardBinding) : RecyclerView.ViewHolder(binding.root)
 }
 
 /**

@@ -101,6 +101,10 @@ object Session {
     fun listLayout(): String = sp.getString(KEY_LIST_LAYOUT, "LIST") ?: "LIST"
     fun setListLayout(mode: String) = sp.edit().putString(KEY_LIST_LAYOUT, mode).apply()
 
+    // 「为你精选」折叠卡展开状态：默认折叠，展开状态记住，避免每次进书城重看一遍推荐区
+    fun promoExpanded(): Boolean = sp.getBoolean(KEY_PROMO_EXPANDED, false)
+    fun setPromoExpanded(expanded: Boolean) = sp.edit().putBoolean(KEY_PROMO_EXPANDED, expanded).apply()
+
     // ---- 在线书阅读进度本地副本 ----
     // 服务端进度是主数据，但游客没有服务端进度、弱网时接口也可能失败，
     // 这里再存一份本机记录，保证「继续阅读」一定能落到上次的位置。
@@ -127,6 +131,7 @@ object Session {
 
     private const val KEY_TOKEN = "token"
     private const val KEY_LIST_LAYOUT = "book_list_layout"
+    private const val KEY_PROMO_EXPANDED = "store_promo_expanded"
     private const val KEY_USER_ID = "user_id"
     private const val KEY_USER_TYPE = "user_type"
     private const val KEY_NICKNAME = "nickname"

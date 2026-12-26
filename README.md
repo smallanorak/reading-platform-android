@@ -150,15 +150,19 @@ Kotlin 1.9.24 / AGP 8.5.2 / Gradle 8.7 / compileSdk 34 / minSdk 26 / View 体系
 ```text
 App.kt                 全局初始化（设备号、会话）
 data/Session.kt        令牌、设备号、字号/夜间等本地设置
-data/Models.kt         接口 DTO
+data/Models.kt         接口 DTO（含下载台账任务、本地清单条目）
 data/Api.kt            C 端接口封装 + 相对地址补全
-data/Downloader.kt     应用内离线下载（OkHttp 落盘 + 进度回调）
+data/DownloadStore.kt  本机下载清单（JSON 元数据读写、失效剔除）
+data/DownloadBus.kt    下载状态总线（任务态、进度），页面订阅刷新
+data/Downloader.kt     离线下载（OkHttp 落盘 + Range 断点续传 + 进度回调）
 ui/MainActivity.kt     单 Activity + 四个 Tab
 ui/StoreFragment.kt    书城（分区首页、搜索、分类、分页）
 ui/ShelfFragment.kt    书架（继续读、进度）
 ui/NoteFragment.kt     笔记列表
-ui/MineFragment.kt     我的（注册、服务地址、设置）
-ui/BookDetailActivity.kt  详情（简介、书评、目录、加入书架、下载）
+ui/MineFragment.kt     我的（注册、服务地址、离线书架入口、设置）
+ui/BookDetailActivity.kt  详情（简介、书评、目录、加入书架、下载状态闭环）
+ui/DownloadService.kt    前台下载服务（通知栏进度、台账回报、退出页面续传）
+ui/OfflineBooksActivity.kt 离线书架（已下载书打开/删除、下载中/失败重试）
 ui/ReaderActivity.kt      阅读器（WebView 分章、字号、夜间、书签、划线笔记）
 ui/Adapters.kt、ui/Ui.kt  列表适配器与通用 UI 工具
 ```
@@ -215,7 +219,7 @@ RELEASE_KEY_PASSWORD=***
 | [docs/工程结构与模块设计.md](docs/工程结构与模块设计.md) | 早期目标架构设计稿（历史记录）；包结构、JS 桥协议、锚点算法可参考，其中多 Module / Hilt / Room 未落地 |
 
 接口口径以 `../reading-platform-server/docs/API接口契约.md` 为准。实际实现与早期契约有差异：
-`GET /api/app/books/{id}/chapters` 直接返回数组；`GET /api/app/books/{id}/download` 返回 `{bookId,fileName,format,size,url,expireSeconds}`；详情无 `inShelf` 字段。
+`GET /api/app/books/{id}/chapters` 直接返回数组；`GET /api/app/books/{id}/download` 返回 `{bookId,fileName,format,size,url,expireSeconds}`；`/app/downloads` 组返回下载台账任务项；详情无 `inShelf` 字段。
 
 ## 关联项目
 

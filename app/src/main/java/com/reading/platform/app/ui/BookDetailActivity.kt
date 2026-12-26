@@ -1,19 +1,28 @@
 package com.reading.platform.app.ui
 
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import coil.load
 import com.reading.platform.app.R
 import com.reading.platform.app.data.Api
 import com.reading.platform.app.data.ApiException
 import com.reading.platform.app.data.BookDetail
+import com.reading.platform.app.data.DownloadBus
+import com.reading.platform.app.data.DownloadedBook
+import com.reading.platform.app.data.DownloadStore
 import com.reading.platform.app.data.Downloader
 import com.reading.platform.app.data.Session
 import com.reading.platform.app.databinding.ActivityBookDetailBinding
@@ -26,12 +35,13 @@ class BookDetailActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_ID = "book_id"
         const val EXTRA_TITLE = "book_title"
+        private const val REQ_NOTIFY = 101
     }
 
     private lateinit var binding: ActivityBookDetailBinding
     private var detail: BookDetail? = null
     private var inShelf = false
-    private var downloading = false
+    private var local: DownloadedBook? = null
     private var reviewCount = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,8 +56,17 @@ class BookDetailActivity : AppCompatActivity() {
         binding.btnMore.setOnClickListener { showMore(bookId) }
         binding.btnRead.setOnClickListener { read(1) }
         binding.btnShelf.setOnClickListener { toggleShelf(bookId) }
-        binding.btnDownload.setOnClickListener { download(bookId) }
+        binding.btnDownload.setOnClickListener { onDownloadClick(bookId) }
         binding.btnWriteReview.setOnClickListener { writeReview(bookId) }
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                DownloadBus.state.collect { map ->
+                    val p = map[bookId] ?: return@collect
+                    renderDownloadButton(p.status, p.progress)
+                }
+            }
+        }
         val openReviews = View.OnClickListener {
             startActivity(Intent(this, ReviewsActivity::class.java).apply {
                 putExtra(ReviewsActivity.EXTRA_BOOK_ID, bookId)
@@ -64,9 +83,16 @@ class BookDetailActivity : AppCompatActivity() {
 
     private fun showMore(bookId: String) {
         if (bookId.isBlank()) return
-        val items = arrayOf("举报本书")
+        val items = mutableListOf<String>()
+        if (local != null && localFileExists()) items.add("删除离线副本")
+        items.add("举报本书")
         com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setItems(items) { _, _ -> ReportDialogs.reportBook(this, bookId) }
+            .setItems(items.toTypedArray()) { _, which ->
+                when (items[which]) {
+                    "删除离线副本" -> deleteLocalCopy()
+                    else -> ReportDialogs.reportBook(this, bookId)
+                }
+            }
             .show()
     }
 
@@ -112,6 +138,7 @@ class BookDetailActivity : AppCompatActivity() {
                 val onlineReadable = data.chapterCount > 0 && data.format != "PDF"
                 binding.btnRead.text = if (onlineReadable) "开始阅读" else "下载并阅读"
                 binding.btnRead.setOnClickListener { startReading(data.id) }
+                syncDownloadState(data.id)
                 renderChapters(data.id)
             } catch (e: Exception) {
                 toast(e.message ?: "加载失败")
@@ -316,7 +343,7 @@ class BookDetailActivity : AppCompatActivity() {
             // 「开始阅读」按钮同时承担「继续阅读」：恢复上次的章节与章内页码
             read(1, resume = true)
         } else {
-            download(bookId)
+            startDownload(bookId)
         }
     }
 
@@ -362,46 +389,150 @@ class BookDetailActivity : AppCompatActivity() {
         }
     }
 
-    private fun download(bookId: String) {
+    private fun onDownloadClick(bookId: String) {
         if (Session.isGuest()) {
-            promptRegister(this, lifecycleScope) { download(bookId) }
+            promptRegister(this, lifecycleScope) { onDownloadClick(bookId) }
             return
         }
-        if (downloading) {
-            toast("正在下载，请稍候")
-            return
+        when {
+            local != null && localFileExists() -> openLocalBook()
+            DownloadBus.get(bookId)?.status == "RUNNING" -> toast("正在下载，请稍候")
+            else -> startDownload(bookId)
         }
+    }
+
+    /** 进入页时用本地清单与服务端台账对齐下载状态；总线进度在订阅回调里刷新按钮。 */
+    private fun syncDownloadState(bookId: String) {
+        local = DownloadStore.get(this, bookId)
+        renderLocalButton()
+        if (Session.isGuest()) return
         lifecycleScope.launch {
-            try {
-                val info = Api.downloadUrl(bookId)
-                val url = Api.absolute(info?.url) ?: run {
-                    toast("下载地址无效")
-                    return@launch
-                }
-                val fileName = info?.fileName ?: "$bookId.${info?.format?.lowercase() ?: "epub"}"
-                if (Downloader.isDownloaded(this@BookDetailActivity, fileName)) {
-                    openBook(Downloader.localFile(this@BookDetailActivity, fileName))
-                    return@launch
-                }
-                downloading = true
-                binding.btnDownload.isEnabled = false
-                binding.btnDownload.text = "0%"
-                toast("开始下载 ${detail?.title ?: fileName}")
-                val file = Downloader.download(this@BookDetailActivity, url, fileName) { p ->
-                    runOnUiThread {
-                        binding.btnDownload.text = if (p >= 0) "$p%" else "下载中"
+            val tasks = runCatching { Api.downloads() }.getOrNull().orEmpty()
+            val task = tasks.firstOrNull { it.bookId == bookId } ?: return@launch
+            when (task.status) {
+                "DONE" -> {
+                    val entry = DownloadStore.get(this@BookDetailActivity, bookId)
+                    if (entry != null && Downloader.isDownloaded(this@BookDetailActivity, entry.fileName)) {
+                        local = entry
+                    } else {
+                        val name = localFileName(bookId, task.format)
+                        if (Downloader.isDownloaded(this@BookDetailActivity, name)) {
+                            local = DownloadedBook(
+                                bookId, task.title, task.author, task.coverUrl, task.format,
+                                task.totalSize, name, System.currentTimeMillis(), "DOWNLOADED"
+                            )
+                        }
                     }
+                    renderLocalButton()
                 }
-                toast("下载完成：${file.name}")
-                openBook(file)
-            } catch (e: Exception) {
-                toast(e.message ?: "下载失败")
-            } finally {
-                downloading = false
-                binding.btnDownload.isEnabled = true
-                binding.btnDownload.text = "下载"
+                "RUNNING" -> renderDownloadButton("RUNNING", 0)
+                "FAILED" -> renderDownloadButton("FAILED", -1)
             }
         }
+    }
+
+    private fun localFileName(bookId: String, format: String?): String {
+        val ext = (format ?: detail?.format ?: "epub").lowercase()
+        return "$bookId.$ext"
+    }
+
+    private fun localFileExists(): Boolean {
+        val l = local ?: return false
+        return Downloader.isDownloaded(this, l.fileName)
+    }
+
+    private fun renderLocalButton() {
+        val bookId = intent.getStringExtra(EXTRA_ID).orEmpty()
+        when {
+            local != null && localFileExists() -> renderDownloadButton("DONE", 100)
+            DownloadBus.get(bookId)?.status == "RUNNING" -> { /* 总线回调已刷新 */ }
+            else -> renderDownloadButton("PENDING", -1)
+        }
+    }
+
+    private fun renderDownloadButton(status: String, progress: Int) {
+        when (status) {
+            "RUNNING" -> {
+                binding.btnDownload.isEnabled = false
+                binding.btnDownload.text = if (progress >= 0) "下载中 $progress%" else "下载中"
+            }
+            "DONE" -> {
+                binding.btnDownload.isEnabled = true
+                binding.btnDownload.text = "已下载 · 打开"
+            }
+            "FAILED" -> {
+                binding.btnDownload.isEnabled = true
+                binding.btnDownload.text = "重试下载"
+            }
+            else -> {
+                binding.btnDownload.isEnabled = true
+                binding.btnDownload.text = "下载到本地"
+            }
+        }
+    }
+
+    private fun startDownload(bookId: String) {
+        ensureNotificationPermission {
+            val intent = Intent(this, DownloadService::class.java)
+                .putExtra(DownloadService.EXTRA_BOOK_ID, bookId)
+            ContextCompat.startForegroundService(this, intent)
+        }
+    }
+
+    private var pendingPermissionAction: (() -> Unit)? = null
+
+    private fun ensureNotificationPermission(block: () -> Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val perm = android.Manifest.permission.POST_NOTIFICATIONS
+            if (ContextCompat.checkSelfPermission(this, perm) != PackageManager.PERMISSION_GRANTED) {
+                pendingPermissionAction = block
+                ActivityCompat.requestPermissions(this, arrayOf(perm), REQ_NOTIFY)
+                return
+            }
+        }
+        block()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_NOTIFY) {
+            pendingPermissionAction?.invoke()
+            pendingPermissionAction = null
+        }
+    }
+
+    private fun openLocalBook() {
+        val l = local ?: return
+        val file = Downloader.localFile(this, l.fileName)
+        if (!file.exists()) {
+            local = null
+            renderLocalButton()
+            toast("本地文件已失效，请重新下载")
+            return
+        }
+        openBook(file)
+    }
+
+    private fun deleteLocalCopy() {
+        val l = local ?: return
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setMessage("删除《${l.title}》的离线副本？删除后需要重新下载。")
+            .setNegativeButton("取消", null)
+            .setPositiveButton("删除") { _, _ ->
+                Downloader.clear(this, l.fileName)
+                DownloadStore.remove(this, l.bookId)
+                lifecycleScope.launch {
+                    runCatching { Api.downloads() }
+                        .getOrNull()?.firstOrNull { it.bookId == l.bookId }?.taskId
+                        ?.let { runCatching { Api.deleteDownload(it) } }
+                }
+                local = null
+                renderLocalButton()
+                toast("已删除离线副本")
+            }
+            .show()
     }
 
     /**

@@ -36,7 +36,9 @@ data class BookItem(
     val chapterCount: Int = 0,
     val readCount: Int? = null,
     /** 0 官方书库，1 用户上传（审核通过） */
-    val sourceType: Int? = null
+    val sourceType: Int? = null,
+    /** 列表用简介（截断），明细列表展示 */
+    val summary: String? = null
 )
 
 data class CategoryNode(
@@ -153,13 +155,33 @@ data class NoteItem(
     val updatedAt: String? = null
 )
 
-data class DownloadInfo(
+/** 服务端下载台账任务 */
+data class DownloadTask(
+    val taskId: String = "",
     val bookId: String = "",
-    val fileName: String? = null,
+    val title: String = "",
+    val author: String? = null,
+    val coverUrl: String? = null,
+    val format: String? = null,
+    val status: String = "RUNNING",
+    val totalSize: Long = 0,
+    val downloadedSize: Long = 0,
+    val url: String? = null,
+    val createdAt: String? = null,
+    val updatedAt: String? = null
+)
+
+/** 本机已下载书籍清单条目（本地索引） */
+data class DownloadedBook(
+    val bookId: String = "",
+    val title: String = "",
+    val author: String? = null,
+    val coverUrl: String? = null,
     val format: String? = null,
     val size: Long = 0,
-    val url: String? = null,
-    val expireSeconds: Long = 0
+    val fileName: String = "",
+    val savedAt: Long = 0,
+    val status: String = "DOWNLOADED"
 )
 
 data class HomeSection(

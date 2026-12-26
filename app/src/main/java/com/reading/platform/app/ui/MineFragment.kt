@@ -25,6 +25,9 @@ class MineFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         binding.btnRegister.setOnClickListener { register() }
+        binding.btnOffline.setOnClickListener {
+            startActivity(android.content.Intent(requireContext(), OfflineBooksActivity::class.java))
+        }
         binding.btnNotes.setOnClickListener {
             startActivity(android.content.Intent(requireContext(), NotesActivity::class.java))
         }

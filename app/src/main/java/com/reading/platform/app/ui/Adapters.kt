@@ -18,6 +18,7 @@ import com.reading.platform.app.data.StoryChapterItem
 import com.reading.platform.app.data.StoryItem
 import com.reading.platform.app.data.SubmissionItem
 import com.reading.platform.app.databinding.ItemBookBinding
+import com.reading.platform.app.databinding.ItemBookListBinding
 import com.reading.platform.app.databinding.ItemBookRowBinding
 import com.reading.platform.app.databinding.ItemNoteBinding
 import com.reading.platform.app.databinding.ItemReviewBinding
@@ -27,18 +28,27 @@ import com.reading.platform.app.databinding.ItemStoryBinding
 import com.reading.platform.app.databinding.ItemStoryChapterBinding
 import com.reading.platform.app.databinding.ItemSubmissionBinding
 
+/** 网格/明细两种书列表适配器共用的更新入口，便于在 Fragment 里按布局切换调用 */
+interface BookItemsSource {
+    fun submit(list: List<BookItem>)
+    fun append(list: List<BookItem>)
+    val count: Int
+}
+
 class BookAdapter(private val onClick: (BookItem) -> Unit) :
-    RecyclerView.Adapter<BookAdapter.Holder>() {
+    RecyclerView.Adapter<BookAdapter.Holder>(), BookItemsSource {
 
     private val items = mutableListOf<BookItem>()
 
-    fun submit(list: List<BookItem>) {
+    override val count: Int get() = items.size
+
+    override fun submit(list: List<BookItem>) {
         items.clear()
         items.addAll(list)
         notifyDataSetChanged()
     }
 
-    fun append(list: List<BookItem>) {
+    override fun append(list: List<BookItem>) {
         if (list.isEmpty()) return
         val start = items.size
         items.addAll(list)
@@ -79,6 +89,76 @@ class BookAdapter(private val onClick: (BookItem) -> Unit) :
     }
 
     class Holder(val binding: ItemBookBinding) : RecyclerView.ViewHolder(binding.root)
+}
+
+/**
+ * 书城明细列表：横排小封面 + 书名 + 作者/分类 + 简介 + 元信息，与网格卡片可切换。
+ */
+class BookListAdapter(private val onClick: (BookItem) -> Unit) :
+    RecyclerView.Adapter<BookListAdapter.Holder>(), BookItemsSource {
+
+    private val items = mutableListOf<BookItem>()
+
+    override val count: Int get() = items.size
+
+    override fun submit(list: List<BookItem>) {
+        items.clear()
+        items.addAll(list)
+        notifyDataSetChanged()
+    }
+
+    override fun append(list: List<BookItem>) {
+        if (list.isEmpty()) return
+        val start = items.size
+        items.addAll(list)
+        notifyItemRangeInserted(start, list.size)
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+        val binding = ItemBookListBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        return Holder(binding)
+    }
+
+    override fun getItemCount(): Int = items.size
+
+    override fun onBindViewHolder(holder: Holder, position: Int) {
+        val book = items[position]
+        val b = holder.binding
+        b.tvTitle.text = book.title
+        b.tvAuthor.text = listOf(book.author, book.categoryName)
+            .filter { !it.isNullOrBlank() }
+            .joinToString(" · ")
+        val summary = book.summary.orEmpty()
+        if (summary.isBlank()) {
+            b.tvSummary.visibility = android.view.View.GONE
+        } else {
+            b.tvSummary.text = summary
+            b.tvSummary.visibility = android.view.View.VISIBLE
+        }
+        b.tvMeta.text = bookMetaText(book)
+        bindCover(b.coverBox, b.ivCover, b.tvInitial, book.title, Api.absolute(book.coverUrl))
+        b.tvBadge.bindBadge(BadgeKind.ofBook(book.sourceType))
+        b.root.setOnClickListener { onClick(book) }
+    }
+
+    class Holder(val binding: ItemBookListBinding) : RecyclerView.ViewHolder(binding.root)
+}
+
+/** 明细列表元信息：章节数 / 字数 / 阅读量，缺省不展示 */
+private fun bookMetaText(book: BookItem): String {
+    val parts = mutableListOf<String>()
+    if (book.chapterCount > 0) parts.add("共 ${book.chapterCount} 章")
+    val words = book.wordCount ?: 0
+    if (words > 0) parts.add(
+        when {
+            words >= 10000 -> String.format("%.1f 万字", words / 10000.0)
+            words >= 1000 -> String.format("%.1f 千字", words / 1000.0)
+            else -> "$words 字"
+        }
+    )
+    val reads = book.readCount ?: 0
+    if (reads > 0) parts.add("$reads 人读过")
+    return parts.joinToString(" · ")
 }
 
 /**
@@ -304,7 +384,7 @@ class StoreHeaderAdapter(
         return Holder(binding)
     }
 
-    override fun getItemCount(): Int = 1
+    override fun getItemCount(): Int = if (isEmpty()) 0 else 1
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
         render(holder.binding.llSections)

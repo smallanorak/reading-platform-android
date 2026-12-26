@@ -97,6 +97,10 @@ object Session {
 
     fun setLocalOffset(bookId: String, offset: Int) = sp.edit().putInt("local_offset_$bookId", offset).apply()
 
+    // 书城结果列表布局：GRID 网格 / LIST 明细列表，默认网格
+    fun listLayout(): String = sp.getString(KEY_LIST_LAYOUT, "GRID") ?: "GRID"
+    fun setListLayout(mode: String) = sp.edit().putString(KEY_LIST_LAYOUT, mode).apply()
+
     // ---- 在线书阅读进度本地副本 ----
     // 服务端进度是主数据，但游客没有服务端进度、弱网时接口也可能失败，
     // 这里再存一份本机记录，保证「继续阅读」一定能落到上次的位置。
@@ -122,6 +126,7 @@ object Session {
     private const val KEY_BRIGHTNESS = "reader_brightness"
 
     private const val KEY_TOKEN = "token"
+    private const val KEY_LIST_LAYOUT = "book_list_layout"
     private const val KEY_USER_ID = "user_id"
     private const val KEY_USER_TYPE = "user_type"
     private const val KEY_NICKNAME = "nickname"

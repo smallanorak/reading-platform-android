@@ -33,6 +33,7 @@ class StoreFragment : Fragment() {
     private val binding get() = _binding!!
 
     private val bookAdapter = BookAdapter { book -> openDetail(book) }
+    private val bookListAdapter = BookListAdapter { book -> openDetail(book) }
     private val originAdapter = StoryAdapter { story -> openStory(story) }
     private val headerAdapter by lazy {
         StoreHeaderAdapter(
@@ -47,6 +48,13 @@ class StoreFragment : Fragment() {
     /** 当前选中的一级分类，用来决定二级分类行显示哪些子分类 */
     private var rootId: String? = null
     private var categories: List<CategoryNode> = emptyList()
+
+    /** 书城结果列表布局：GRID 三列网格 / LIST 明细列表 */
+    private var viewMode: String = Session.listLayout()
+    private var headerVisible = true
+    private var currentBooks: List<BookItem> = emptyList()
+    private var concatAdapter: ConcatAdapter? = null
+    private lateinit var grid: GridLayoutManager
 
     private var bookPage = 1
     private var bookHasMore = false
@@ -63,14 +71,15 @@ class StoreFragment : Fragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        val grid = GridLayoutManager(requireContext(), 3)
-        // 首屏分区条目占满整行，其余书卡按三列排
+        grid = GridLayoutManager(requireContext(), 3)
+        // 首屏分区条目占满整行，其余书卡按三列排；是否占满由 headerVisible 标志决定
         grid.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
             override fun getSpanSize(position: Int): Int =
-                if (position < headerAdapter.itemCount) 3 else 1
+                if (headerVisible) 3 else 1
         }
         binding.rvBooks.layoutManager = grid
-        binding.rvBooks.adapter = ConcatAdapter(headerAdapter, bookAdapter)
+        applyViewMode()
+        binding.btnToggleLayout.setOnClickListener { toggleViewMode() }
         binding.swipe.setOnRefreshListener { loadBooks(reset = true) }
 
         binding.rvOrigin.layoutManager = LinearLayoutManager(requireContext())
@@ -105,7 +114,7 @@ class StoreFragment : Fragment() {
         binding.rvBooks.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
                 if (dy <= 0 || bookLoading || !bookHasMore) return
-                val last = grid.findLastVisibleItemPosition()
+                val last = (rv.layoutManager as LinearLayoutManager).findLastVisibleItemPosition()
                 if (last >= binding.rvBooks.adapter!!.itemCount - 4) loadBooks(reset = false)
             }
         })
@@ -263,11 +272,12 @@ class StoreFragment : Fragment() {
             try {
                 val data = Api.books(null, categoryId, bookPage)
                 val list = data?.list.orEmpty()
-                if (reset) bookAdapter.submit(list) else bookAdapter.append(list)
+                currentBooks = if (reset) list else currentBooks + list
+                if (reset) activeBookAdapter().submit(list) else activeBookAdapter().append(list)
                 bookHasMore = data?.hasMore ?: false
                 bookPage += 1
                 binding.tvEmpty.visibility =
-                    if (bookAdapter.itemCount == 0) View.VISIBLE else View.GONE
+                    if (activeBookAdapter().count == 0) View.VISIBLE else View.GONE
                 showHeader(true)
             } catch (e: Exception) {
                 toast(e.message ?: "加载失败")
@@ -279,10 +289,38 @@ class StoreFragment : Fragment() {
         }
     }
 
+    private fun activeBookAdapter(): BookItemsSource =
+        if (viewMode == MODE_LIST) bookListAdapter else bookAdapter
+
+    /** 按当前布局模式重建列表适配器；首屏分区仅在全部首页展示 */
+    private fun applyViewMode() {
+        val isGrid = viewMode == MODE_GRID
+        binding.rvBooks.layoutManager = if (isGrid) grid else LinearLayoutManager(requireContext())
+        val active = if (viewMode == MODE_LIST) bookListAdapter else bookAdapter
+        val concat = ConcatAdapter(headerAdapter, active)
+        concatAdapter = concat
+        binding.rvBooks.adapter = concat
+        active.submit(currentBooks)
+        updateToggleIcon()
+    }
+
+    private fun toggleViewMode() {
+        viewMode = if (viewMode == MODE_GRID) MODE_LIST else MODE_GRID
+        Session.setListLayout(viewMode)
+        applyViewMode()
+    }
+
+    /** 按钮展示可切换到的另一种布局图标：当前网格显示列表图标，反之亦然 */
+    private fun updateToggleIcon() {
+        val icon = if (viewMode == MODE_GRID) R.drawable.ic_view_list else R.drawable.ic_view_grid
+        binding.btnToggleLayout.setImageResource(icon)
+    }
+
     /** 分类筛选时收起首屏分区，回到纯结果列表 */
     private fun showHeader(visible: Boolean) {
         val on = visible && categoryId == null
-        val adapter = binding.rvBooks.adapter as? ConcatAdapter ?: return
+        headerVisible = on
+        val adapter = concatAdapter ?: return
         if (on && !adapter.adapters.contains(headerAdapter)) {
             adapter.addAdapter(0, headerAdapter)
         } else if (!on && adapter.adapters.contains(headerAdapter)) {
@@ -376,5 +414,7 @@ class StoreFragment : Fragment() {
     private companion object {
         const val CHANNEL_BOOK = 0
         const val CHANNEL_ORIGIN = 1
+        const val MODE_GRID = "GRID"
+        const val MODE_LIST = "LIST"
     }
 }

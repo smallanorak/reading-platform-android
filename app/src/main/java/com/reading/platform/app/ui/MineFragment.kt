@@ -50,6 +50,7 @@ class MineFragment : Fragment() {
             )
         }
         binding.btnAbout.setOnClickListener { showAbout() }
+        binding.btnLogout.setOnClickListener { confirmLogout() }
         binding.tvDevice.text = "设备标识：${Session.deviceId()?.takeLast(8) ?: "-"}"
         binding.tvServer.text = "服务地址：${BuildConfig.API_BASE}"
     }
@@ -68,6 +69,22 @@ class MineFragment : Fragment() {
             "注册用户（书架、笔记、下载已开启）"
         }
         binding.btnRegister.text = if (Session.isGuest()) "登录" else "改昵称"
+        binding.btnLogout.visibility = if (Session.isGuest()) View.GONE else View.VISIBLE
+    }
+
+    /** 退出登录：清本地会话后回游客态，书架变成「登录后可加入书架」 */
+    private fun confirmLogout() {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("退出登录")
+            .setMessage("退出后本地缓存保留，书架与进度保存在账号里，下次登录还在。")
+            .setNegativeButton("取消", null)
+            .setPositiveButton("退出") { _, _ ->
+                Session.clearToken()
+                toast("已退出登录")
+                refresh()
+                (activity as? MainActivity)?.onLoggedOut()
+            }
+            .show()
     }
 
     private fun register() {

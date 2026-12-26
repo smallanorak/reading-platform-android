@@ -35,6 +35,9 @@ class StoreFragment : Fragment() {
     private val bookAdapter = BookAdapter({ book -> openDetail(book) }, compact = true)
     private val bookListAdapter = BookListAdapter { book -> openDetail(book) }
     private val originAdapter = StoryAdapter { story -> openStory(story) }
+    /** 原创网格：两列紧凑卡，与明细卡共用同一份数据 */
+    private val originGridAdapter = StoryGridAdapter { story -> openStory(story) }
+    private var originList: List<StoryItem> = emptyList()
     /** 继续阅读常驻条：与分类筛选、布局切换无关，单独一份适配器 */
     private val continueAdapter = ContinueRowAdapter { continueReading(it) }
     private val headerAdapter by lazy {
@@ -92,6 +95,7 @@ class StoreFragment : Fragment() {
         binding.rvOrigin.layoutManager = LinearLayoutManager(requireContext())
         binding.rvOrigin.adapter = originAdapter
         binding.swipeOrigin.setOnRefreshListener { loadOrigin(reset = true) }
+        applyOriginViewMode()
 
         binding.tvTabBook.setOnClickListener { switchChannel(CHANNEL_BOOK) }
         binding.tvTabOrigin.setOnClickListener { switchChannel(CHANNEL_ORIGIN) }
@@ -113,6 +117,9 @@ class StoreFragment : Fragment() {
             )
             false
         }
+        // 书城顶部这个框只当入口：不能聚焦，否则点击只会弹键盘而不进搜索页
+        binding.etSearch.isFocusable = false
+        binding.etSearch.isCursorVisible = false
         binding.etSearch.setOnClickListener {
             startActivity(Intent(requireContext(), SearchActivity::class.java))
         }
@@ -129,7 +136,7 @@ class StoreFragment : Fragment() {
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
                 if (dy <= 0 || originLoading || !originHasMore) return
                 val last = (rv.layoutManager as LinearLayoutManager).findLastVisibleItemPosition()
-                if (last >= originAdapter.itemCount - 3) loadOrigin(reset = false)
+                if (last >= originList.size - 3) loadOrigin(reset = false)
             }
         })
 
@@ -152,8 +159,14 @@ class StoreFragment : Fragment() {
         bindSegmentTabs(listOf(binding.tvTabBook, binding.tvTabOrigin), target)
         binding.channelBook.visibility = if (target == CHANNEL_BOOK) View.VISIBLE else View.GONE
         binding.channelOrigin.visibility = if (target == CHANNEL_ORIGIN) View.VISIBLE else View.GONE
-        if (target == CHANNEL_ORIGIN && originAdapter.itemCount == 0 && !originLoading) {
-            loadOrigin(reset = true)
+        // 两个频道各记各的布局：进原创按原创上次的布局，回图书恢复明细分页
+        if (target == CHANNEL_ORIGIN) {
+            viewMode = Session.storyLayout()
+            applyOriginViewMode()
+            if (originList.isEmpty() && !originLoading) loadOrigin(reset = true)
+        } else {
+            viewMode = Session.listLayout()
+            applyViewMode()
         }
     }
 
@@ -342,7 +355,28 @@ class StoreFragment : Fragment() {
     private fun toggleViewMode() {
         viewMode = if (viewMode == MODE_GRID) MODE_LIST else MODE_GRID
         Session.setListLayout(viewMode)
-        applyViewMode()
+        // 图书与原创各自记布局，切换按钮对当前频道生效
+        if (channel == CHANNEL_ORIGIN) {
+            Session.setStoryLayout(viewMode)
+            applyOriginViewMode()
+        } else {
+            applyViewMode()
+        }
+    }
+
+    /** 原创频道按布局换适配器：明细单列 / 网格两列 */
+    private fun applyOriginViewMode() {
+        val mode = if (channel == CHANNEL_ORIGIN) viewMode else Session.storyLayout()
+        val grid = mode == MODE_GRID
+        binding.rvOrigin.layoutManager = if (grid) {
+            GridLayoutManager(requireContext(), ORIGIN_GRID_COLUMNS)
+        } else {
+            LinearLayoutManager(requireContext())
+        }
+        val adapter = if (grid) originGridAdapter else originAdapter
+        binding.rvOrigin.adapter = adapter
+        if (grid) originGridAdapter.submit(originList) else originAdapter.submit(originList)
+        updateToggleIcon()
     }
 
     /** 分区条目增删会改变每一行的起步位置，跨度缓存必须一起失效，否则出现大小卡混排 */
@@ -406,11 +440,16 @@ class StoreFragment : Fragment() {
             try {
                 val data = Api.originStories(originPage, 20, null, originStatus, "latest")
                 val list = data?.list.orEmpty()
-                if (reset) originAdapter.submit(list) else originAdapter.append(list)
+                originList = if (reset) list else originList + list
+                if (binding.rvOrigin.adapter === originGridAdapter) {
+                    originGridAdapter.submit(originList)
+                } else {
+                    originAdapter.submit(originList)
+                }
                 originHasMore = data?.hasMore ?: false
                 originPage += 1
                 binding.tvEmptyOrigin.visibility =
-                    if (originAdapter.itemCount == 0) View.VISIBLE else View.GONE
+                    if (originList.isEmpty()) View.VISIBLE else View.GONE
             } catch (e: Exception) {
                 toast(e.message ?: "加载失败")
             } finally {
@@ -465,6 +504,8 @@ class StoreFragment : Fragment() {
         const val CHANNEL_ORIGIN = 1
         /** 网格模式：四列小图标，不是整行大卡 */
         const val GRID_COLUMNS = 4
+        /** 原创无封面，纯文字卡四列会挤成两个字，网格按两列排 */
+        const val ORIGIN_GRID_COLUMNS = 2
         /** 继续阅读最多展示条数 */
         const val CONTINUE_LIMIT = 5
         const val MODE_GRID = "GRID"

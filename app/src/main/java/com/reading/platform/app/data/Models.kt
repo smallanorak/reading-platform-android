@@ -128,7 +128,9 @@ data class ShelfEntry(
     val chapterCount: Int = 0,
     val progressPct: String? = null,
     val finished: Boolean = false,
-    val lastReadAt: String? = null
+    val lastReadAt: String? = null,
+    /** 加入书架／收藏的时间（服务端 addedAt），书架「最近加入」排序用 */
+    val addedAt: String? = null
 )
 
 data class ShelfAll(

@@ -105,6 +105,36 @@ object Session {
     fun promoExpanded(): Boolean = sp.getBoolean(KEY_PROMO_EXPANDED, false)
     fun setPromoExpanded(expanded: Boolean) = sp.edit().putBoolean(KEY_PROMO_EXPANDED, expanded).apply()
 
+    // 书架排序：RECENT 最近阅读（默认）/ JOINED 最近加入 / TITLE 书名
+    fun shelfSort(): String = sp.getString(KEY_SHELF_SORT, SHELF_SORT_RECENT) ?: SHELF_SORT_RECENT
+    fun setShelfSort(sort: String) = sp.edit().putString(KEY_SHELF_SORT, sort).apply()
+
+    // 原创频道布局：LIST 明细（默认）/ GRID 网格，与图书频道各记各的
+    fun storyLayout(): String = sp.getString(KEY_STORY_LAYOUT, "LIST") ?: "LIST"
+    fun setStoryLayout(mode: String) = sp.edit().putString(KEY_STORY_LAYOUT, mode).apply()
+
+    // ---- 搜索历史 ----
+    // 最新在前、去重、最多 10 条。用 \\u0001 分隔，关键词里带逗号空格也不会被拆坏。
+    fun searchHistory(): List<String> =
+        (sp.getString(KEY_SEARCH_HISTORY, "") ?: "")
+            .split(SEARCH_SEP)
+            .filter { it.isNotBlank() }
+            .take(SEARCH_HISTORY_LIMIT)
+
+    fun pushSearchHistory(keyword: String) {
+        val kw = keyword.trim()
+        if (kw.isBlank()) return
+        val list = (listOf(kw) + searchHistory().filter { it != kw }).take(SEARCH_HISTORY_LIMIT)
+        sp.edit().putString(KEY_SEARCH_HISTORY, list.joinToString(SEARCH_SEP)).apply()
+    }
+
+    fun removeSearchHistory(keyword: String) {
+        val list = searchHistory().filter { it != keyword }
+        sp.edit().putString(KEY_SEARCH_HISTORY, list.joinToString(SEARCH_SEP)).apply()
+    }
+
+    fun clearSearchHistory() = sp.edit().remove(KEY_SEARCH_HISTORY).apply()
+
     // ---- 在线书阅读进度本地副本 ----
     // 服务端进度是主数据，但游客没有服务端进度、弱网时接口也可能失败，
     // 这里再存一份本机记录，保证「继续阅读」一定能落到上次的位置。
@@ -122,6 +152,16 @@ object Session {
     }
 
     private const val KEY_LINE = "line_height"
+    private const val KEY_SEARCH_HISTORY = "search_history"
+    private const val KEY_SHELF_SORT = "shelf_sort"
+    private const val KEY_STORY_LAYOUT = "story_list_layout"
+    private const val SEARCH_SEP = "\u0001"
+    private const val SEARCH_HISTORY_LIMIT = 10
+
+    const val SHELF_SORT_RECENT = "RECENT"
+    const val SHELF_SORT_JOINED = "JOINED"
+    const val SHELF_SORT_TITLE = "TITLE"
+
     private const val KEY_SERIF = "serif_font"
     private const val KEY_THEME = "reader_theme"
     private const val KEY_INDENT = "reader_indent"

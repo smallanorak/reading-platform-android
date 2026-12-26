@@ -29,6 +29,7 @@ import com.reading.platform.app.databinding.ItemShelfBinding
 import com.reading.platform.app.databinding.ItemStoreSectionsBinding
 import com.reading.platform.app.databinding.ItemStoryBinding
 import com.reading.platform.app.databinding.ItemStoryChapterBinding
+import com.reading.platform.app.databinding.ItemStoryGridBinding
 import com.reading.platform.app.databinding.ItemSubmissionBinding
 
 /** 网格/明细两种书列表适配器共用的更新入口，便于在 Fragment 里按布局切换调用 */
@@ -718,6 +719,7 @@ class StoryAdapter(private val onClick: (StoryItem) -> Unit) :
         b.tvSummary.text = item.summary.orEmpty().ifBlank { "作者还没写简介" }
         b.tvBadge.bindBadge(BadgeKind.of(item.badge ?: "ORIGIN"))
         b.tvStatus.text = item.statusName.ifBlank { "连载中" }
+        b.tvFaved.visibility = if (item.favorited) View.VISIBLE else View.GONE
         when (item.status) {
             "DRAFT" -> {
                 b.tvStatus.setTextColor(ContextCompat.getColor(ctx, R.color.warn))
@@ -746,6 +748,70 @@ class StoryAdapter(private val onClick: (StoryItem) -> Unit) :
     }
 
     class Holder(val binding: ItemStoryBinding) : RecyclerView.ViewHolder(binding.root)
+}
+
+/**
+ * 原创网格卡：原创没有封面，四列会把标题挤成两个字，因此按两列紧凑卡排。
+ * 卡片只说三件事：标题、「更新至第 N 章 · 连载中」、收藏/阅读数，收藏过的右上角标「已收藏」。
+ */
+class StoryGridAdapter(private val onClick: (StoryItem) -> Unit) :
+    RecyclerView.Adapter<StoryGridAdapter.Holder>() {
+
+    private val items = mutableListOf<StoryItem>()
+
+    fun submit(list: List<StoryItem>) {
+        items.clear()
+        items.addAll(list)
+        notifyDataSetChanged()
+    }
+
+    fun append(list: List<StoryItem>) {
+        if (list.isEmpty()) return
+        val start = items.size
+        items.addAll(list)
+        notifyItemRangeInserted(start, list.size)
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+        val binding = ItemStoryGridBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        return Holder(binding)
+    }
+
+    override fun getItemCount(): Int = items.size
+
+    override fun onBindViewHolder(holder: Holder, position: Int) {
+        val item = items[position]
+        val b = holder.binding
+        val ctx = b.root.context
+        b.tvTitle.text = item.title
+        b.tvStatus.text = item.statusName.ifBlank { "连载中" }
+        b.tvStatus.setTextColor(
+            ContextCompat.getColor(
+                ctx,
+                when (item.status) {
+                    "DRAFT" -> R.color.warn
+                    "OFFLINE" -> R.color.danger
+                    "FINISHED" -> R.color.text_secondary
+                    else -> R.color.success
+                }
+            )
+        )
+        val parts = mutableListOf<String>()
+        if (item.form == "SINGLE") {
+            parts.add("单篇")
+        } else if (item.status == "FINISHED") {
+            parts.add("共 ${item.chapterCount} 章")
+        } else {
+            parts.add("更新至第 ${item.chapterCount} 章")
+        }
+        if (item.readCount > 0) parts.add("${item.readCount} 阅读")
+        if (item.favoriteCount > 0) parts.add("${item.favoriteCount} 收藏")
+        b.tvMeta.text = parts.joinToString(" · ")
+        b.tvFaved.visibility = if (item.favorited) View.VISIBLE else View.GONE
+        b.root.setOnClickListener { onClick(item) }
+    }
+
+    class Holder(val binding: ItemStoryGridBinding) : RecyclerView.ViewHolder(binding.root)
 }
 
 /**

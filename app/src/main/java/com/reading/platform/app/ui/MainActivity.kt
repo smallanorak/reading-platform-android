@@ -48,8 +48,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun switchTo(index: Int) {
-        if (current == index && fragments[index] != null) return
+    /** 「我的」退出登录后回调：换回游客身份并回书城，书架的游客文案由各自 onResume 刷新 */
+    fun onLoggedOut() {
+        ensureGuest()
+        binding.bottomNav.selectedItemId = R.id.nav_store
+        switchTo(0)
+    }
+
+    private fun switchTo(index: Int) {        if (current == index && fragments[index] != null) return
         val tag = "tab-$index"
         val fm = supportFragmentManager
         val tx = fm.beginTransaction()

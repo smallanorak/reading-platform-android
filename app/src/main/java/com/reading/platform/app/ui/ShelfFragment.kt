@@ -18,7 +18,7 @@ import java.text.Collator
 import java.util.Locale
 
 /**
- * 书架：只放用户主动加入的图书与收藏的原创。
+ * 书架：只放用户主动加入的图书与原创，读过不等于加入。
  * 排序三档（最近阅读 / 最近加入 / 书名）本地记住；长按可移出书架或查看详情。
  */
 class ShelfFragment : Fragment() {
@@ -169,10 +169,9 @@ class ShelfFragment : Fragment() {
         })
     }
 
-    /** 长按菜单：查看详情、移出书架（原创为取消收藏） */
+    /** 长按菜单：查看详情、移出书架（图书与原创同一语义） */
     private fun showActions(item: ShelfEntry) {
-        val isStory = item.contentType == "STORY"
-        val actions = arrayOf("查看详情", if (isStory) "取消收藏" else "移出书架")
+        val actions = arrayOf("查看详情", "移出书架")
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(item.title.orEmpty())
             .setItems(actions) { _, which ->
@@ -187,20 +186,14 @@ class ShelfFragment : Fragment() {
     private fun confirmRemove(item: ShelfEntry) {
         val isStory = item.contentType == "STORY"
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle(if (isStory) "取消收藏" else "移出书架")
-            .setMessage(
-                if (isStory) {
-                    "取消收藏《${item.title}》？阅读进度会保留。"
-                } else {
-                    "把《${item.title}》移出书架？阅读进度与笔记会保留。"
-                }
-            )
+            .setTitle("移出书架")
+            .setMessage("把《${item.title}》移出书架？阅读进度与笔记会保留。")
             .setNegativeButton("取消", null)
-            .setPositiveButton(if (isStory) "取消收藏" else "移出") { _, _ ->
+            .setPositiveButton("移出") { _, _ ->
                 lifecycleScope.launch {
                     try {
-                        if (isStory) Api.toggleStoryFavorite(item.contentId) else Api.removeShelf(item.contentId)
-                        toast(if (isStory) "已取消收藏" else "已移出书架")
+                        if (isStory) Api.removeStoryFromShelf(item.contentId) else Api.removeShelf(item.contentId)
+                        toast("已移出书架")
                         load()
                     } catch (e: Exception) {
                         toast(e.message ?: "操作失败")

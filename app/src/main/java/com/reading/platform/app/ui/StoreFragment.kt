@@ -198,7 +198,7 @@ class StoreFragment : Fragment() {
         }
         lifecycleScope.launch {
             runCatching {
-                // 继续阅读取最近阅读，不要求已在书架；书架是主动收藏，两者数据分开
+                // 继续阅读取最近阅读，不要求已在书架；书架是主动加入，两者数据分开
                 val reading = runCatching { Api.recentReading(CONTINUE_LIMIT * 2) }.getOrNull().orEmpty()
                 renderContinue(reading)
                 val home = runCatching { Api.home() }.getOrNull()

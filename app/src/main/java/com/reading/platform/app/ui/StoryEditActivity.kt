@@ -71,7 +71,7 @@ class StoryEditActivity : AppCompatActivity() {
                     else -> ""
                 }
                 binding.tvMeta.text =
-                    "${d.statusName} · ${d.chapterCount} 章 · ${formatWords(d.wordCount)}字 · ${d.readCount} 阅读 · ${d.favoriteCount} 收藏$reviewText"
+                    "${d.statusName} · ${d.chapterCount} 章 · ${formatWords(d.wordCount)}字 · ${d.readCount} 阅读$reviewText"
                 binding.tvEmpty.visibility =
                     if (d.chapters.isEmpty()) View.VISIBLE else View.GONE
                 adapter.submit(d.chapters)

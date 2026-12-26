@@ -43,12 +43,7 @@ class MineFragment : Fragment() {
                     .putExtra(StoryListActivity.EXTRA_MODE, StoryListActivity.MODE_MINE)
             )
         }
-        binding.btnFavoriteStories.setOnClickListener {
-            startActivity(
-                android.content.Intent(requireContext(), StoryListActivity::class.java)
-                    .putExtra(StoryListActivity.EXTRA_MODE, StoryListActivity.MODE_FAVORITE)
-            )
-        }
+
         binding.btnAbout.setOnClickListener { showAbout() }
         binding.btnLogout.setOnClickListener { confirmLogout() }
         binding.tvDevice.text = "设备标识：${Session.deviceId()?.takeLast(8) ?: "-"}"

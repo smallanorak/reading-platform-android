@@ -1,0 +1,19 @@
+[
+ {"sheet":"研发自测用例","row":2,"id":"1","status":"通过","text":"通过：详情「加入书架」→按钮变「已在书架」，GET /app/stories/1 inShelf=true，网格角标「已在书架」，书架出现该原创（截图 83/85）"},
+ {"sheet":"研发自测用例","row":3,"id":"2","status":"通过","text":"通过：书架已含该原创时 GET /app/stories/1 返回 inShelf=true，详情按钮显示「已在书架」"},
+ {"sheet":"研发自测用例","row":4,"id":"3","status":"通过","text":"通过：重复加架返回 40902「已在书架」，书架该作品仍 1 条"},
+ {"sheet":"研发自测用例","row":5,"id":"4","status":"通过","text":"通过：DELETE /app/shelf/stories/1 返回 code=0，详情 inShelf=false，按钮回「加入书架」（截图 84）"},
+ {"sheet":"研发自测用例","row":6,"id":"5","status":"通过","text":"通过：移出后 /app/shelf/all 只剩 3 本图书不含该原创，书架页同步（截图 88）；移出仅删书架关系不动进度与笔记"},
+ {"sheet":"研发自测用例","row":7,"id":"6","status":"通过","text":"通过：移出后再次 POST 加架返回 code=0，详情 inShelf=true，书架 4 项且原创仅 1 条（软删恢复生效）"},
+ {"sheet":"研发自测用例","row":8,"id":"7","status":"通过","text":"通过：书架长按原创菜单为「查看详情/移出书架」，确认弹窗说明进度与笔记保留，按钮「取消/移出」，确认后仅剩 3 本图书（截图 86/87/88）"},
+ {"sheet":"研发自测用例","row":9,"id":"8","status":"通过","text":"通过：原创列表/网格 meta 无收藏数，已加架显示「已在书架」；GET /app/stories?sort=hot 返回字段无 favorited/favoriteCount，含 inShelf（截图 81/97）"},
+ {"sheet":"研发自测用例","row":10,"id":"9","status":"通过","text":"通过：我的页「我的创作」只剩创作中心/我的上传，无「原创收藏」入口（截图 89）"},
+ {"sheet":"研发自测用例","row":11,"id":"10","status":"通过","text":"通过：搜索 test 原创命中 1 条，卡片 meta 无收藏数；GET /app/stories?keyword=test 无 favorited/favoriteCount（截图 90）"},
+ {"sheet":"研发自测用例","row":12,"id":"11","status":"通过","text":"通过：游客点「加入书架」弹「登录后继续」引导，未写入数据；登录后按钮为「加入书架」（截图 92/96）"},
+ {"sheet":"研发自测用例","row":13,"id":"12","status":"通过","text":"通过：GET /app/stories/favorites 与 POST /app/stories/1/favorite 均返回 40401「接口不存在」，GET /app/stories/abc 亦 40401 不报 50000"},
+ {"sheet":"研发自测用例","row":14,"id":"13","status":"通过","text":"通过：迁移后 user_story_shelf 中 user 11/13 各有 story_id=1 且 deleted=0，登录态书架可见该原创、详情 inShelf=true"},
+ {"sheet":"研发自测用例","row":15,"id":"14","status":"通过","text":"通过：断网冷启动进详情显示「加载失败 + 网络异常，请检查网络后重试 + 重试加载」，加入书架按钮隐藏；恢复网络点重试后详情正常渲染（截图 98/99）"},
+ {"sheet":"研发自测用例","row":16,"id":"15","status":"通过","text":"通过：GET /app/stories?sort=hot 按 readCount 倒序（9→1），排序口径为 read_count 不依赖收藏数"},
+ {"sheet":"研发自测用例","row":17,"id":"16","status":"通过","text":"通过：同一作品带 token 返回 inShelf=true，游客返回 inShelf=false，字段只反映当前账号"},
+ {"sheet":"研发自测用例","row":18,"id":"17","status":"通过","text":"通过：移出原创后书架图书条目数量不变，三档排序顺序与改造前一致，图书移出后原创条目仍在"}
+]

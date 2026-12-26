@@ -395,11 +395,6 @@ object Api {
             TypeToken.getParameterized(PageData::class.java, StoryItem::class.java).type)
     }
 
-    suspend fun favoriteStories(page: Int, size: Int): PageData<StoryItem>? = call(
-        "GET", "/app/stories/favorites?page=$page&size=$size", null,
-        TypeToken.getParameterized(PageData::class.java, StoryItem::class.java).type
-    )
-
     suspend fun createStory(title: String, summary: String?, categoryId: String?): String? =
         call("POST", "/app/stories", mapOf("title" to title, "summary" to summary, "categoryId" to categoryId), String::class.java)
 
@@ -422,6 +417,10 @@ object Api {
     suspend fun deleteChapter(storyId: String, no: Int): Any? =
         call("DELETE", "/app/stories/$storyId/chapters/$no", null, Any::class.java)
 
-    suspend fun toggleStoryFavorite(id: String): FavoriteResult? =
-        call("POST", "/app/stories/$id/favorite", null, FavoriteResult::class.java)
+    /** 原创加入书架：与图书同一语义，只有用户主动加入才进书架 */
+    suspend fun addStoryToShelf(id: String): Any? =
+        call("POST", "/app/shelf/stories/$id", null, Any::class.java)
+
+    suspend fun removeStoryFromShelf(id: String): Any? =
+        call("DELETE", "/app/shelf/stories/$id", null, Any::class.java)
 }

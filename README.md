@@ -48,13 +48,9 @@ APK 命名固定为 `reading-platform.apk`，服务器上实际对外提供下�
 |---|---|---|---|
 | ![图书详情](docs/screenshots/v180-10-detail.png) | ![原创详情](docs/screenshots/v180-13-story-detail.png) | ![创作中心](docs/screenshots/v180-07-create-center.png) | ![我要投稿](docs/screenshots/v180-16-upload-book.png) |
 
-## 最近版本
+## 版本
 
-**1.8.1（versionCode 19）**，完整记录见 [docs/发版记录.md](docs/发版记录.md)。
-
-- 单书离线下载：后台续传、下载通知、离线书架
-- 修复「我 → 笔记与书签」「书城搜索」两个入口的闪退
-- 内容体系：底部三 Tab（书城 / 书架 / 我）、图书与原创双频道、跨类型搜索
+当前 **v1.8.1**（2026-12-26）· [更新说明](docs/发版记录.md) · [该版本安装包](https://github.com/smallanorak/reading-platform-android/releases/tag/v1.8.1)
 
 ## 技术栈
 

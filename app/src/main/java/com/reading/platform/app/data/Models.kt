@@ -64,7 +64,11 @@ data class BookDetail(
     val trialChapters: Int = 0,
     val readCount: Int? = null,
     val sourceType: Int? = null,
-    val updatedAt: String? = null
+    val updatedAt: String? = null,
+    /** 是否已在书架，由详情接口直接返回，客户端不再拉全量书架判断 */
+    val inShelf: Boolean = false,
+    /** 我的阅读进度，未读过为 null */
+    val myProgress: ProgressData? = null
 )
 
 data class Chapter(

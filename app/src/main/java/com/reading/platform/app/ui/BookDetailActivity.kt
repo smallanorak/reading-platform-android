@@ -24,6 +24,7 @@ import com.reading.platform.app.data.DownloadBus
 import com.reading.platform.app.data.DownloadedBook
 import com.reading.platform.app.data.DownloadStore
 import com.reading.platform.app.data.Downloader
+import com.reading.platform.app.data.ProgressData
 import com.reading.platform.app.data.Session
 import com.reading.platform.app.databinding.ActivityBookDetailBinding
 import com.reading.platform.app.reader.LocalBookParser
@@ -129,20 +130,62 @@ class BookDetailActivity : AppCompatActivity() {
                         error(R.drawable.ic_cover_placeholder)
                     }
                 }
-                if (!Session.isGuest()) {
-                    val shelf = runCatching { Api.shelf() }.getOrNull().orEmpty()
-                    inShelf = shelf.any { it.bookId == data.id }
-                    binding.btnShelf.text = if (inShelf) "已在书架" else "加入书架"
-                }
-                // 1.6.0 起所有格式都能在 App 内读：有章节走在线阅读，PDF/本地书下载后由内置阅读器渲染
-                val onlineReadable = data.chapterCount > 0 && data.format != "PDF"
-                binding.btnRead.text = if (onlineReadable) "开始阅读" else "下载并阅读"
+                // 在架判断走书架清单；进度单独取，读过但没加架的书也能显示「读到第几章」
+                renderReadState(data, loadMyProgress(data), loadInShelfState(data))
                 binding.btnRead.setOnClickListener { startReading(data.id) }
                 syncDownloadState(data.id)
                 renderChapters(data.id)
             } catch (e: Exception) {
                 toast(e.message ?: "加载失败")
             }
+        }
+    }
+
+    /**
+     * 详情页的「我的状态」：在架、进度提示、主按钮文案。
+     * 在架取书架清单，进度取单本进度接口——两者都只读，不影响首屏渲染。
+     */
+    private fun renderReadState(data: BookDetail, progress: ProgressData?, shelfState: Boolean) {
+        val guest = Session.isGuest()
+        inShelf = !guest && shelfState
+        binding.btnShelf.text = if (inShelf) "已在书架" else "加入书架"
+
+        val chapter = progress?.chapterNo ?: 0
+        // 1.6.0 起所有格式都能在 App 内读：有章节走在线阅读，PDF/本地书下载后由内置阅读器渲染
+        val onlineReadable = data.chapterCount > 0 && data.format != "PDF"
+        binding.btnRead.text = when {
+            onlineReadable && chapter > 0 -> "继续阅读 · 第 $chapter 章"
+            onlineReadable -> "开始阅读"
+            else -> "下载并阅读"
+        }
+        binding.tvProgressHint.visibility = if (chapter > 0) View.VISIBLE else View.GONE
+        binding.tvProgressHint.text = ProgressText.detail(progress?.progressPct, chapter)
+    }
+
+    /** 是否已在书架：详情接口带字段就直接用，否则查一次书架清单 */
+    private suspend fun loadInShelfState(data: BookDetail): Boolean {
+        if (Session.isGuest()) return false
+        if (data.inShelf) return true
+        val shelf = runCatching { Api.shelf() }.getOrNull().orEmpty()
+        return shelf.any { it.bookId == data.id }
+    }
+
+    /** 我的阅读进度：详情接口带就直接用（服务端补齐字段后自动生效），否则单独查一次 */
+    private suspend fun loadMyProgress(data: BookDetail): ProgressData? {
+        if (Session.isGuest()) return null
+        data.myProgress?.let { return it }
+        return runCatching { Api.progress(data.id) }.getOrNull()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 从阅读器返回时进度变了，重新取一次刷新按钮与进度提示，不重画整页
+        val current = detail ?: return
+        if (Session.isGuest()) return
+        lifecycleScope.launch {
+            val fresh = runCatching { Api.detail(current.id) }.getOrNull() ?: current
+            detail = fresh
+            renderReadState(fresh, loadMyProgress(fresh), loadInShelfState(fresh))
         }
     }
 

@@ -1,14 +1,12 @@
 package com.reading.platform.app.ui
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -32,7 +30,8 @@ class OfflineBooksActivity : AppCompatActivity() {
     private lateinit var binding: ActivityOfflineBinding
     private val adapter = Adapter(
         onOpen = { open(it) },
-        onRemove = { confirmRemove(it) }
+        onRemove = { confirmRemove(it) },
+        onCancel = { confirmCancel(it) }
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -70,7 +69,9 @@ class OfflineBooksActivity : AppCompatActivity() {
                     )
                 }
             val list = (local + running).distinctBy { it.bookId }
-            adapter.submit(list)
+            val messages = DownloadBus.state.value.entries
+                .associate { entry -> entry.key to entry.value.message }
+            adapter.submit(list, messages)
             binding.tvEmpty.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
             binding.swipe.isRefreshing = false
         }
@@ -78,7 +79,7 @@ class OfflineBooksActivity : AppCompatActivity() {
 
     private fun open(item: DownloadedBook) {
         when (item.status) {
-            "RUNNING" -> toast("正在下载，请稍候")
+            "RUNNING" -> confirmCancel(item)
             "FAILED" -> {
                 val intent = Intent(this, DownloadService::class.java)
                     .putExtra(DownloadService.EXTRA_BOOK_ID, item.bookId)
@@ -95,6 +96,18 @@ class OfflineBooksActivity : AppCompatActivity() {
                 openBook(file, item)
             }
         }
+    }
+
+    private fun confirmCancel(item: DownloadedBook) {
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setMessage("取消《${item.title}》的下载？已下载的部分会清除。")
+            .setNegativeButton("继续下载", null)
+            .setPositiveButton("取消下载") { _, _ ->
+                startService(DownloadService.cancelIntent(this, item.bookId))
+                toast("已取消下载")
+                load()
+            }
+            .show()
     }
 
     private fun confirmRemove(item: DownloadedBook) {
@@ -138,38 +151,22 @@ class OfflineBooksActivity : AppCompatActivity() {
             })
             return
         }
-        openFile(file)
-    }
-
-    private fun openFile(file: File) {
-        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
-        val mime = when (file.extension.lowercase()) {
-            "pdf" -> "application/pdf"
-            "epub" -> "application/epub+zip"
-            "txt" -> "text/plain"
-            else -> "*/*"
-        }
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, mime)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        try {
-            startActivity(Intent.createChooser(intent, "打开书籍"))
-        } catch (e: Exception) {
-            toast("已保存到 ${file.parentFile?.name}/${file.name}，本机暂无可用阅读器")
-        }
+        toast("这个格式暂不支持离线阅读，可长按条目删除副本")
     }
 
     private class Adapter(
         val onOpen: (DownloadedBook) -> Unit,
-        val onRemove: (DownloadedBook) -> Unit
+        val onRemove: (DownloadedBook) -> Unit,
+        val onCancel: (DownloadedBook) -> Unit
     ) : RecyclerView.Adapter<Adapter.VH>() {
 
         private val items = mutableListOf<DownloadedBook>()
+        private var messages: Map<String, String?> = emptyMap()
 
-        fun submit(list: List<DownloadedBook>) {
+        fun submit(list: List<DownloadedBook>, msgs: Map<String, String?> = emptyMap()) {
             items.clear()
             items.addAll(list)
+            messages = msgs
             notifyDataSetChanged()
         }
 
@@ -189,8 +186,9 @@ class OfflineBooksActivity : AppCompatActivity() {
                 binding.tvTitle.text = item.title
                 binding.tvAuthor.text = listOfNotNull(item.author).firstOrNull().orEmpty()
                 binding.tvProgress.text = when (item.status) {
-                    "RUNNING" -> "下载中…"
-                    "FAILED" -> "下载失败，点击重试"
+                    "RUNNING" -> "下载中 · 点击取消"
+                    "FAILED" -> messages[item.bookId]?.takeIf { it.isNotBlank() }?.let { "下载失败：$it" }
+                        ?: "下载失败，点击重试"
                     else -> listOfNotNull(item.format, formatSize(item.size)).filter { it.isNotBlank() }.joinToString(" · ")
                 }
                 binding.ivCover.load(Api.absolute(item.coverUrl)) {
@@ -201,11 +199,13 @@ class OfflineBooksActivity : AppCompatActivity() {
                     if (item.coverUrl.isNullOrBlank()) View.VISIBLE else View.GONE
                 binding.tvInitial.text = item.title.take(1)
                 binding.btnContinue.text = when (item.status) {
-                    "RUNNING" -> "等待"
+                    "RUNNING" -> "取消"
                     "FAILED" -> "重试"
                     else -> "打开"
                 }
-                binding.btnContinue.setOnClickListener { onOpen(item) }
+                binding.btnContinue.setOnClickListener {
+                    if (item.status == "RUNNING") onCancel(item) else onOpen(item)
+                }
                 binding.root.setOnLongClickListener {
                     onRemove(item)
                     true

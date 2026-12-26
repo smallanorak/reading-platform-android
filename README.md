@@ -29,7 +29,7 @@ APK 命名固定为 `reading-platform.apk`，GitHub Release 与自有下载页�
 ## 安装
 
 - 系统要求：Android 8.0 及以上（minSdk 26）
-- 安装包 6.07 MB，扫码或直接下载后安装
+- 安装包 6.08 MB，扫码或直接下载后安装
 - 首次安装需允许「安装未知来源应用」
 - 覆盖旧版要求同一签名（同一 keystore 打的包），跨签名请先卸载
 - 首次打开以游客身份进入书城，注册后可同步书架与阅读进度
@@ -38,7 +38,13 @@ APK 命名固定为 `reading-platform.apk`，GitHub Release 与自有下载页�
 
 ![应用图标](docs/app-icon.png)
 
-全部截图见 [docs/界面截图.md](docs/界面截图.md)（1.8.x 实际运行截图，共 16 张）。
+全部截图见 [docs/界面截图.md](docs/界面截图.md)（1.9.1 与 1.8.x 实际运行截图，共 19 张）。
+
+1.9.1 书城首屏与详情页（模拟器实拍）：
+
+| 书城首屏（结果优先） | 展开「为你精选」 | 详情页继续阅读 |
+|---|---|---|
+| ![书城首屏](docs/screenshots/v191-01-store.png) | ![展开精选](docs/screenshots/v191-02-promo.png) | ![详情页进度](docs/screenshots/v191-03-detail.png) |
 
 | 书城（图书 / 原创） | 书架 | 阅读器 | 我的 |
 |---|---|---|---|
@@ -50,7 +56,7 @@ APK 命名固定为 `reading-platform.apk`，GitHub Release 与自有下载页�
 
 ## 版本
 
-当前 **v1.9.0**（2026-12-26）· [更新说明](docs/发版记录.md) · [该版本安装包](https://github.com/smallanorak/reading-platform-android/releases/tag/v1.9.0)
+当前 **v1.9.1**（2026-12-26）· [更新说明](docs/发版记录.md) · [该版本安装包](https://github.com/smallanorak/reading-platform-android/releases/tag/v1.9.1)
 
 ## 技术栈
 

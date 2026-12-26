@@ -16,7 +16,7 @@ captures/
 
 .DS_Store
 # 日志与发布产物
-build-debug*.log
+build-*.log
 dist/
 
 build-apk.log

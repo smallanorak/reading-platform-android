@@ -1,17 +1,12 @@
 package com.reading.platform.app.ui
 
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -28,6 +23,7 @@ import com.reading.platform.app.data.ProgressData
 import com.reading.platform.app.data.Session
 import com.reading.platform.app.databinding.ActivityBookDetailBinding
 import com.reading.platform.app.reader.LocalBookParser
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -35,8 +31,9 @@ class BookDetailActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_ID = "book_id"
+        /** 多少秒没有新数据就把「可能卡住」写出来给用户看 */
+        const val STUCK_HINT_SECONDS = com.reading.platform.app.data.DownloadWatchdog.STUCK_SECONDS
         const val EXTRA_TITLE = "book_title"
-        private const val REQ_NOTIFY = 101
     }
 
     private lateinit var binding: ActivityBookDetailBinding
@@ -64,7 +61,7 @@ class BookDetailActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 DownloadBus.state.collect { map ->
                     val p = map[bookId] ?: return@collect
-                    renderDownloadButton(p.status, p.progress)
+                    renderDownloadButton(p)
                 }
             }
         }
@@ -432,16 +429,37 @@ class BookDetailActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * 下载按钮只有四种语义，点击行为必须可预期：
+     * 已下载 → 打开离线副本；下载中 → 取消；失败 → 重试；其余 → 开始下载。
+     */
     private fun onDownloadClick(bookId: String) {
         if (Session.isGuest()) {
             promptRegister(this, lifecycleScope) { onDownloadClick(bookId) }
             return
         }
-        when {
-            local != null && localFileExists() -> openLocalBook()
-            DownloadBus.get(bookId)?.status == "RUNNING" -> toast("正在下载，请稍候")
-            else -> startDownload(bookId)
+        when (DownloadBus.get(bookId)?.status) {
+            "RUNNING" -> confirmCancelDownload(bookId)
+            "FAILED" -> startDownload(bookId)
+            else -> {
+                // 下载可能刚在本页完成，缓存里的 local 还是旧的，先按清单现读一次
+                if (local == null) local = DownloadStore.get(this, bookId)
+                if (local != null && localFileExists()) openLocalBook() else startDownload(bookId)
+            }
         }
+    }
+
+    private fun confirmCancelDownload(bookId: String) {
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setMessage("取消这本书的下载？已下载的部分会清除。")
+            .setNegativeButton("继续下载", null)
+            .setPositiveButton("取消下载") { _, _ ->
+                startService(DownloadService.cancelIntent(this, bookId))
+                DownloadBus.remove(bookId)
+                renderDownloadButton("PENDING", -1)
+                showDownloadHint("已取消下载", false)
+            }
+            .show()
     }
 
     /** 进入页时用本地清单与服务端台账对齐下载状态；总线进度在订阅回调里刷新按钮。 */
@@ -468,7 +486,16 @@ class BookDetailActivity : AppCompatActivity() {
                     }
                     renderLocalButton()
                 }
-                "RUNNING" -> renderDownloadButton("RUNNING", 0)
+                "RUNNING" -> {
+                    // 台账挂着 RUNNING 但本机没有活动下载（进程被杀、换机、清过数据）时不能显示「下载中」，
+                    // 否则按钮永远停在 0%，用户只能看到一个不会动也不会结束的状态
+                    if (DownloadBus.get(bookId)?.status == "RUNNING") {
+                        renderDownloadButton("RUNNING", DownloadBus.get(bookId)?.progress ?: 0)
+                    } else {
+                        renderDownloadButton("PENDING", -1)
+                        showDownloadHint("上次下载没有完成，点「下载到本地」可继续", false)
+                    }
+                }
                 "FAILED" -> renderDownloadButton("FAILED", -1)
             }
         }
@@ -494,60 +521,123 @@ class BookDetailActivity : AppCompatActivity() {
     }
 
     private fun renderDownloadButton(status: String, progress: Int) {
+        renderDownloadButton(status, progress, null)
+    }
+
+    /** 带已接收量的渲染：弱网下百分比不动时，这行字节数就是「还在动」的证据 */
+    private fun renderDownloadButton(p: com.reading.platform.app.data.DownloadProgress) {
+        when (p.status) {
+            "RUNNING" -> {
+                val amount = if (p.total > 0) " · ${formatSize(p.received)}/${formatSize(p.total)}" else ""
+                val pct = if (p.progress >= 0) " ${p.progress}%" else ""
+                binding.btnDownload.isEnabled = true
+                binding.btnDownload.text = "下载中$pct · 取消"
+                showDownloadHint("正在下载$amount，退出页面也会继续，可在通知栏看进度", false)
+                scheduleWatchdog()
+            }
+            "DONE" -> renderDownloadButton("DONE", 100)
+            "FAILED" -> renderDownloadButton("FAILED", -1, p.message)
+            else -> renderDownloadButton("PENDING", -1)
+        }
+    }
+
+    /** 进度看门狗：字节数长时间不涨时如实告诉用户「卡住了」，而不是一直显示 0% */
+    private fun scheduleWatchdog() {
+        if (watchdogJob?.isActive == true) return
+        val id = intent.getStringExtra(EXTRA_ID).orEmpty()
+        watchdogJob = lifecycleScope.launch {
+            while (true) {
+                delay(1_000)
+                val p = DownloadBus.get(id) ?: break
+                if (p.status != "RUNNING") break
+                if (p.received != lastWatchdogProgress) {
+                    lastWatchdogProgress = p.received
+                    lastProgressChangedAt = System.currentTimeMillis()
+                }
+                val waited = com.reading.platform.app.data.DownloadWatchdog
+                    .waitedSeconds(System.currentTimeMillis(), lastProgressChangedAt)
+                if (com.reading.platform.app.data.DownloadWatchdog.isStuck(System.currentTimeMillis(), lastProgressChangedAt)) {
+                    showDownloadHint("已经 $waited 秒没收到新数据了，网络可能不通；可以点「取消」后重试", true)
+                }
+            }
+        }
+    }
+
+
+
+    @Volatile private var lastWatchdogProgress = -1L
+    @Volatile private var lastProgressChangedAt = System.currentTimeMillis()
+    private var watchdogJob: kotlinx.coroutines.Job? = null
+
+    private fun formatSize(size: Long): String = SizeText.format(size)
+
+    private fun renderDownloadButton(status: String, progress: Int, message: String?) {
         when (status) {
             "RUNNING" -> {
-                binding.btnDownload.isEnabled = false
-                binding.btnDownload.text = if (progress >= 0) "下载中 $progress%" else "下载中"
+                binding.btnDownload.isEnabled = true
+                binding.btnDownload.text = if (progress >= 0) "下载中 $progress% · 取消" else "下载中 · 取消"
+                showDownloadHint(
+                    if (progress >= 0) "正在下载，退出页面也会继续，可在通知栏看进度" else "正在下载，可在通知栏看进度",
+                    false
+                )
             }
             "DONE" -> {
                 binding.btnDownload.isEnabled = true
-                binding.btnDownload.text = "已下载 · 打开"
+                binding.btnDownload.text = "阅读离线版"
+                showDownloadHint("已下载到本机，没网也能读", false)
             }
             "FAILED" -> {
                 binding.btnDownload.isEnabled = true
                 binding.btnDownload.text = "重试下载"
+                showDownloadHint(message ?: "下载失败，可重试", true)
             }
             else -> {
                 binding.btnDownload.isEnabled = true
                 binding.btnDownload.text = "下载到本地"
+                showDownloadHint(null, false)
             }
         }
     }
 
+    /** 按钮下方的一行说明：失败原因必须写清楚，不能让用户猜 */
+    private fun showDownloadHint(text: String?, isError: Boolean) {
+        if (text.isNullOrBlank()) {
+            binding.tvDownloadHint.visibility = View.GONE
+            return
+        }
+        binding.tvDownloadHint.visibility = View.VISIBLE
+        binding.tvDownloadHint.text = text
+        binding.tvDownloadHint.setTextColor(
+            ContextCompat.getColor(
+                this,
+                if (isError) android.R.color.holo_red_dark else R.color.text_secondary
+            )
+        )
+    }
+
+    /** 直接把服务拉起来：前台服务自己要保证 5 秒内进前台，界面这边不弹权限、不阻塞 */
     private fun startDownload(bookId: String) {
-        ensureNotificationPermission {
-            val intent = Intent(this, DownloadService::class.java)
-                .putExtra(DownloadService.EXTRA_BOOK_ID, bookId)
+        binding.btnDownload.text = "准备下载…"
+        binding.btnDownload.isEnabled = false
+        showDownloadHint("正在准备离线文件…", false)
+        val intent = Intent(this, DownloadService::class.java)
+            .putExtra(DownloadService.EXTRA_BOOK_ID, bookId)
+        try {
             ContextCompat.startForegroundService(this, intent)
+        } catch (e: Exception) {
+            binding.btnDownload.isEnabled = true
+            renderDownloadButton("FAILED", -1, e.message ?: "无法启动下载")
         }
     }
 
-    private var pendingPermissionAction: (() -> Unit)? = null
-
-    private fun ensureNotificationPermission(block: () -> Unit) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val perm = android.Manifest.permission.POST_NOTIFICATIONS
-            if (ContextCompat.checkSelfPermission(this, perm) != PackageManager.PERMISSION_GRANTED) {
-                pendingPermissionAction = block
-                ActivityCompat.requestPermissions(this, arrayOf(perm), REQ_NOTIFY)
-                return
-            }
-        }
-        block()
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQ_NOTIFY) {
-            pendingPermissionAction?.invoke()
-            pendingPermissionAction = null
-        }
-    }
 
     private fun openLocalBook() {
-        val l = local ?: return
+        // 下载刚完成时 local 还停在进页面那一刻的旧值（null），这里现读一次清单，避免点了没反应
+        val l = local ?: DownloadStore.get(this, intent.getStringExtra(EXTRA_ID).orEmpty()).also { local = it }
+        if (l == null) {
+            toast("还没有这本书的离线副本，请重新下载")
+            return
+        }
         val file = Downloader.localFile(this, l.fileName)
         if (!file.exists()) {
             local = null
@@ -579,7 +669,8 @@ class BookDetailActivity : AppCompatActivity() {
     }
 
     /**
-     * 打开已下载的书：优先用 App 内置阅读器，只有在格式完全不认识时才交给外部应用。
+     * 打开已下载的书：一律用 App 内置阅读器。
+     * 以前未知格式会弹系统「打开书籍」选择器，用户反馈像被带到了别的地方，这里改成明确提示。
      */
     private fun openBook(file: File) {
         val ext = file.extension.lowercase()
@@ -600,26 +691,6 @@ class BookDetailActivity : AppCompatActivity() {
             })
             return
         }
-        openFile(file)
-    }
-
-    /** 兜底：交给系统选择外部应用（chm 等少见格式） */
-    private fun openFile(file: File) {
-        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
-        val mime = when (file.extension.lowercase()) {
-            "pdf" -> "application/pdf"
-            "epub" -> "application/epub+zip"
-            "txt" -> "text/plain"
-            else -> "*/*"
-        }
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, mime)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        try {
-            startActivity(Intent.createChooser(intent, "打开书籍"))
-        } catch (e: Exception) {
-            toast("已保存到 ${file.parentFile?.name}/${file.name}，本机暂无可用阅读器")
-        }
+        toast("这个格式（${ext.ifBlank { "未知" }}）暂不支持离线阅读，可在离线书架长按删除")
     }
 }

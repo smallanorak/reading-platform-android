@@ -15,7 +15,12 @@ data class DownloadProgress(
     val format: String? = null,
     val size: Long = 0,
     val author: String? = null,
-    val coverUrl: String? = null
+    val coverUrl: String? = null,
+    /** FAILED 时的可读原因，直接给界面用（网络超时 / 空间不足 / 服务器异常…） */
+    val message: String? = null,
+    /** 已接收字节与总字节：弱网下百分比长时间不动，界面要能显示「已收 1.2/7.0MB」证明在动 */
+    val received: Long = 0,
+    val total: Long = 0
 )
 
 /**

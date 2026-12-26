@@ -97,8 +97,8 @@ object Session {
 
     fun setLocalOffset(bookId: String, offset: Int) = sp.edit().putInt("local_offset_$bookId", offset).apply()
 
-    // 书城结果列表布局：GRID 网格 / LIST 明细列表，默认网格
-    fun listLayout(): String = sp.getString(KEY_LIST_LAYOUT, "GRID") ?: "GRID"
+    // 书城结果列表布局：LIST 明细列表（默认）/ GRID 四列小图标
+    fun listLayout(): String = sp.getString(KEY_LIST_LAYOUT, "LIST") ?: "LIST"
     fun setListLayout(mode: String) = sp.edit().putString(KEY_LIST_LAYOUT, mode).apply()
 
     // ---- 在线书阅读进度本地副本 ----

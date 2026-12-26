@@ -32,7 +32,7 @@ class StoreFragment : Fragment() {
     private var _binding: FragmentStoreBinding? = null
     private val binding get() = _binding!!
 
-    private val bookAdapter = BookAdapter { book -> openDetail(book) }
+    private val bookAdapter = BookAdapter({ book -> openDetail(book) }, compact = true)
     private val bookListAdapter = BookListAdapter { book -> openDetail(book) }
     private val originAdapter = StoryAdapter { story -> openStory(story) }
     private val headerAdapter by lazy {
@@ -49,7 +49,7 @@ class StoreFragment : Fragment() {
     private var rootId: String? = null
     private var categories: List<CategoryNode> = emptyList()
 
-    /** 书城结果列表布局：GRID 三列网格 / LIST 明细列表 */
+    /** 书城结果列表布局：LIST 明细列表（默认）/ GRID 四列小图标 */
     private var viewMode: String = Session.listLayout()
     private var headerVisible = true
     private var currentBooks: List<BookItem> = emptyList()
@@ -71,11 +71,12 @@ class StoreFragment : Fragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        grid = GridLayoutManager(requireContext(), 3)
-        // 首屏分区条目占满整行，其余书卡按三列排；是否占满由 headerVisible 标志决定
+        grid = GridLayoutManager(requireContext(), GRID_COLUMNS)
+        // 首屏分区条目占满整行，书卡固定 1 格；是否占满是「按位置」判断，
+        // 不能用全局开关，否则整表会被算成一行一张（大卡）或缓存串位（大小卡混排）
         grid.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
             override fun getSpanSize(position: Int): Int =
-                if (headerVisible) 3 else 1
+                if (isHeaderPosition(position)) GRID_COLUMNS else 1
         }
         binding.rvBooks.layoutManager = grid
         applyViewMode()
@@ -178,10 +179,8 @@ class StoreFragment : Fragment() {
         lifecycleScope.launch {
             runCatching {
                 val home = runCatching { Api.home() }.getOrNull()
-                val shelf = runCatching { Api.shelfAll() }.getOrNull()?.items.orEmpty()
-                val reading = shelf.filter {
-                    (it.progressPct?.toDoubleOrNull() ?: 0.0) > 0.0 || (it.chapterNo ?: 0) > 0
-                }.take(10)
+                // 继续阅读取最近阅读，不要求已在书架；书架是主动收藏，两者数据分开
+                val reading = runCatching { Api.recentReading(10) }.getOrNull().orEmpty()
                 headerAdapter.submit(home, reading)
             }
         }
@@ -300,6 +299,7 @@ class StoreFragment : Fragment() {
         val concat = ConcatAdapter(headerAdapter, active)
         concatAdapter = concat
         binding.rvBooks.adapter = concat
+        invalidateSpans()
         active.submit(currentBooks)
         updateToggleIcon()
     }
@@ -308,6 +308,18 @@ class StoreFragment : Fragment() {
         viewMode = if (viewMode == MODE_GRID) MODE_LIST else MODE_GRID
         Session.setListLayout(viewMode)
         applyViewMode()
+    }
+
+    /** 分区条目增删会改变每一行的起步位置，跨度缓存必须一起失效，否则出现大小卡混排 */
+    private fun invalidateSpans() {
+        grid.spanSizeLookup.invalidateSpanIndexCache()
+        binding.rvBooks.requestLayout()
+    }
+
+    /** 网格首行是分区条目时，它占满整行；书卡永远占 1 格 */
+    private fun isHeaderPosition(position: Int): Boolean {
+        val first = concatAdapter?.adapters?.firstOrNull() ?: return false
+        return first === headerAdapter && position < headerAdapter.itemCount
     }
 
     /** 按钮展示可切换到的另一种布局图标：当前网格显示列表图标，反之亦然 */
@@ -319,6 +331,7 @@ class StoreFragment : Fragment() {
     /** 分类筛选时收起首屏分区，回到纯结果列表 */
     private fun showHeader(visible: Boolean) {
         val on = visible && categoryId == null
+        if (on == headerVisible) return
         headerVisible = on
         val adapter = concatAdapter ?: return
         if (on && !adapter.adapters.contains(headerAdapter)) {
@@ -326,6 +339,7 @@ class StoreFragment : Fragment() {
         } else if (!on && adapter.adapters.contains(headerAdapter)) {
             adapter.removeAdapter(headerAdapter)
         }
+        invalidateSpans()
     }
 
     // ---------------------------------------------------------------- 原创频道
@@ -414,6 +428,8 @@ class StoreFragment : Fragment() {
     private companion object {
         const val CHANNEL_BOOK = 0
         const val CHANNEL_ORIGIN = 1
+        /** 网格模式：四列小图标，不是整行大卡 */
+        const val GRID_COLUMNS = 4
         const val MODE_GRID = "GRID"
         const val MODE_LIST = "LIST"
     }

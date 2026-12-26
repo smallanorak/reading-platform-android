@@ -16,8 +16,8 @@ import com.reading.platform.app.databinding.FragmentShelfBinding
 import kotlinx.coroutines.launch
 
 /**
- * 书架：图书与原创一个列表。有进度的排前面（最近阅读倒序），仅收藏的按收藏时间在后。
- * 卡片带进度与角标，长按移出。
+ * 书架：只放用户主动加入的图书与收藏的原创。在架且读过有进度的排前面（最近阅读倒序），
+ * 其余按收藏时间倒序。读过但没加架的书不会出现在这里——阅读历史在书城「继续阅读」。
  */
 class ShelfFragment : Fragment() {
 
@@ -56,7 +56,7 @@ class ShelfFragment : Fragment() {
             try {
                 val list = Api.shelfAll()?.items.orEmpty()
                 adapter.submit(list)
-                binding.tvEmpty.text = "书架还是空的，去书城挑一本"
+                binding.tvEmpty.text = "书架还是空的，去书城点「加入书架」"
                 binding.tvEmpty.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
             } catch (e: Exception) {
                 toast(e.message ?: "加载失败")

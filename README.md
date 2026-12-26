@@ -4,7 +4,19 @@
 
 ## 下载与线上环境
 
-安装包发布地址：<https://www.nohub.site/reading/app/>（页面自动探测 APK 是否已上传）
+三条下载通道，按网络情况任选：
+
+| 通道 | 地址 | 说明 |
+|---|---|---|
+| 安卓下载页（国内推荐） | https://www.nohub.site/reading/app/ | 页面自动探测 APK 是否已上传 |
+| GitHub Release | https://github.com/smallanorak/reading-platform-android/releases/latest | 每次发版附签名 APK、版本号与 SHA-256 |
+| APK 直链 | https://github.com/smallanorak/reading-platform-android/releases/latest/download/reading-platform.apk | 扫码即下，`latest` 永远指向最新版本 |
+
+| 自有下载页 | GitHub 直链 |
+|---|---|
+| ![安卓版下载二维码](docs/download-qrcode.png) | ![GitHub 直链二维码](docs/download-qrcode-github.png) |
+
+国内网络优先扫左边的自有下载页；右边的 GitHub 直链给海外访问与留档用，二维码内容固定为 `releases/latest/download/reading-platform.apk`，后续发新版本不用换码。
 
 | 用途 | 地址 |
 |---|---|
@@ -12,15 +24,13 @@
 | APP 接口 | https://www.nohub.site/reading/api/app/** |
 | 管理后台 | https://www.nohub.site/reading/ |
 
-**手机扫码下载安卓版：**
-
-![安卓版下载二维码](docs/download-qrcode.png)
-
-APK 命名固定为 `reading-platform.apk`，实际对外提供下载的是 `/var/www/reading-files/reading-platform.apk`（nginx 里 `/reading/app/reading-platform.apk` 单独 alias 到它），换包时两个目录一起换，避免下载页拿到旧包。
+APK 命名固定为 `reading-platform.apk`，服务器上实际对外提供下载的是 `/var/www/reading-files/reading-platform.apk`（nginx 里 `/reading/app/reading-platform.apk` 单独 alias 到它），换包时两个目录一起换，避免下载页拿到旧包。GitHub Release 的资产名同样是 `reading-platform.apk`，两处对应同一份签名包。
 
 ## 状态
 
 当前 `versionCode 19 / 1.8.1`，已上线。底部三个 Tab（书城 / 书架 / 我），书城分「图书 | 原创」双频道，笔记与书签收进「我」；原创与图书共用一套阅读进度。
+
+GitHub Release `v1.8.1` 已发布签名包：`reading-platform.apk`，6.07 MB，SHA-256 `5efc1bafe2df166b4604cda23b9e99f48cbd0e60da52cdf927e3c87bb5eab93b`，与服务器下载页用的是同一份包。
 
 ![应用图标](docs/app-icon.png)
 

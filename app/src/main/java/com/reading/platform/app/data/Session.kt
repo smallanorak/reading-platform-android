@@ -113,6 +113,10 @@ object Session {
     fun storyLayout(): String = sp.getString(KEY_STORY_LAYOUT, "LIST") ?: "LIST"
     fun setStoryLayout(mode: String) = sp.edit().putString(KEY_STORY_LAYOUT, mode).apply()
 
+    // 已提醒并选择「以后再说」的最新版本号：同版本不再重复弹窗；0 表示无忽略记录
+    fun ignoredReleaseCode(): Int = sp.getInt(KEY_IGNORED_RELEASE, 0)
+    fun setIgnoredReleaseCode(code: Int) = sp.edit().putInt(KEY_IGNORED_RELEASE, code).apply()
+
     // ---- 搜索历史 ----
     // 最新在前、去重、最多 10 条。用 \\u0001 分隔，关键词里带逗号空格也不会被拆坏。
     fun searchHistory(): List<String> =
@@ -155,6 +159,7 @@ object Session {
     private const val KEY_SEARCH_HISTORY = "search_history"
     private const val KEY_SHELF_SORT = "shelf_sort"
     private const val KEY_STORY_LAYOUT = "story_list_layout"
+    private const val KEY_IGNORED_RELEASE = "ignored_release_code"
     private const val SEARCH_SEP = "\u0001"
     private const val SEARCH_HISTORY_LIMIT = 10
 

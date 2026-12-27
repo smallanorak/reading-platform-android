@@ -115,12 +115,17 @@ object Api {
 
     // ---------- 书城 ----------
 
-    suspend fun books(keyword: String?, categoryId: String?, page: Int, size: Int = 20): PageData<BookItem>? {
+    suspend fun books(keyword: String?, categoryId: String?, page: Int, size: Int = 20, era: String? = null): PageData<BookItem>? {
         val sb = StringBuilder("/app/books?page=$page&size=$size")
         if (!keyword.isNullOrBlank()) sb.append("&keyword=").append(java.net.URLEncoder.encode(keyword, "UTF-8"))
         if (!categoryId.isNullOrBlank()) sb.append("&categoryId=").append(categoryId)
+        if (!era.isNullOrBlank()) sb.append("&era=").append(java.net.URLEncoder.encode(era, "UTF-8"))
         return call("GET", sb.toString(), null, TypeToken.getParameterized(PageData::class.java, BookItem::class.java).type)
     }
+
+    /** 版本检查：current 传本地 versionCode，服务端比对最新已发布版本 */
+    suspend fun checkRelease(current: Int): ReleaseCheck? =
+        call("GET", "/app/release/latest?current=$current&os=android", null, ReleaseCheck::class.java)
 
     suspend fun categories(): List<CategoryNode>? =
         call("GET", "/app/categories", null, TypeToken.getParameterized(List::class.java, CategoryNode::class.java).type)

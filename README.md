@@ -72,7 +72,7 @@ APK 命名固定为 `reading-platform.apk`，GitHub Release 与自有下载页�
 
 ## 版本
 
-当前 **v1.9.5**（2026-12-27）· [更新说明](docs/发版记录.md) · [安装包与下载页](https://www.nohub.site/reading/app/)
+当前 **v1.9.6**（2026-12-27）· [更新说明](docs/发版记录.md) · [安装包与下载页](https://www.nohub.site/reading/app/)
 
 ## 技术栈
 

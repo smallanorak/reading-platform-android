@@ -50,6 +50,8 @@ class StoreFragment : Fragment() {
 
     private var channel = CHANNEL_BOOK
     private var categoryId: String? = null
+    /** 当前选中的年代/题材筛选，与主题分类叠加；null 为全部 */
+    private var era: String? = null
     /** 当前选中的一级分类，用来决定二级分类行显示哪些子分类 */
     private var rootId: String? = null
     private var categories: List<CategoryNode> = emptyList()
@@ -141,6 +143,7 @@ class StoreFragment : Fragment() {
         })
 
         renderOriginChips()
+        renderEraChips()
         loadCategories()
         loadBooks(reset = true)
     }
@@ -275,6 +278,17 @@ class StoreFragment : Fragment() {
         }
     }
 
+    private fun renderEraChips() {
+        binding.chipGroupEra.removeAllViews()
+        ERA_OPTIONS.forEach { (value, label) ->
+            addChip(binding.chipGroupEra, label, era == value) {
+                era = value
+                renderEraChips()
+                loadBooks(reset = true)
+            }
+        }
+    }
+
     private fun addChip(
         group: com.google.android.material.chip.ChipGroup,
         label: String,
@@ -313,7 +327,7 @@ class StoreFragment : Fragment() {
         if (reset) binding.progress.visibility = View.VISIBLE
         lifecycleScope.launch {
             try {
-                val data = Api.books(null, categoryId, bookPage)
+                val data = Api.books(null, categoryId, bookPage, era = era)
                 val list = data?.list.orEmpty()
                 currentBooks = if (reset) list else currentBooks + list
                 if (reset) activeBookAdapter().submit(list) else activeBookAdapter().append(list)
@@ -510,5 +524,12 @@ class StoreFragment : Fragment() {
         const val CONTINUE_LIMIT = 5
         const val MODE_GRID = "GRID"
         const val MODE_LIST = "LIST"
+        /** 年代筛选选项：值对应后端 era 枚举，null 为全部 */
+        val ERA_OPTIONS = listOf(
+            Pair(null, "全部"),
+            Pair("CLASSIC", "古籍"),
+            Pair("MODERN", "近现代"),
+            Pair("TRANSLATED", "译著")
+        )
     }
 }

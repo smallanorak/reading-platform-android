@@ -187,6 +187,27 @@
                     app:singleSelection="true" />
             </HorizontalScrollView>
 
+            <!-- 年代筛选：与主题分类叠加，全部 / 古籍 / 近现代 / 译著 -->
+            <HorizontalScrollView
+                android:id="@+id/scrollEra"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@color/surface"
+                android:paddingBottom="8dp"
+                android:scrollbars="none">
+
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/chipGroupEra"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="22dp"
+                    android:paddingEnd="14dp"
+                    app:chipSpacingHorizontal="8dp"
+                    app:selectionRequired="true"
+                    app:singleLine="true"
+                    app:singleSelection="true" />
+            </HorizontalScrollView>
+
             <!-- 继续阅读常驻条：属于用户级入口，不放在结果列表 header 里，
                  分类筛选或切换布局时都不消失 -->
             <LinearLayout

@@ -37,6 +37,8 @@ data class BookItem(
     val readCount: Int? = null,
     /** 0 官方书库，1 用户上传（审核通过） */
     val sourceType: Int? = null,
+    /** 年代/题材：CLASSIC 古籍 / MODERN 近现代中文 / TRANSLATED 译著，可空 */
+    val era: String? = null,
     /** 列表用简介（截断），明细列表展示 */
     val summary: String? = null
 )
@@ -339,4 +341,15 @@ data class SearchBlock<T>(
 data class SearchResult(
     val books: SearchBlock<BookItem> = SearchBlock(),
     val stories: SearchBlock<StoryItem> = SearchBlock()
+)
+
+/** 版本检查结果：hasUpdate=false 时其余展示字段可为空 */
+data class ReleaseCheck(
+    val hasUpdate: Boolean = false,
+    val latestVersionCode: Int? = null,
+    val latestVersionName: String? = null,
+    val downloadUrl: String? = null,
+    val releaseNotes: String? = null,
+    val forceUpdate: Boolean = false,
+    val qrUrl: String? = null
 )

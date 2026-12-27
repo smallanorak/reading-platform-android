@@ -132,7 +132,11 @@ class MineFragment : Fragment() {
                     "书城浏览与试读无需登录；注册后可加入书架、保存阅读进度、书签、笔记与离线下载。\n" +
                     "阅读设置：字号、夜间模式在阅读器右上角。"
             )
-            .setPositiveButton("知道了", null)
+            .setNegativeButton("知道了", null)
+            .setPositiveButton("检查更新") { _, _ ->
+                val activity = requireActivity() as? androidx.appcompat.app.AppCompatActivity ?: return@setPositiveButton
+                lifecycleScope.launch { ReleaseNotifier.check(activity, manual = true) }
+            }
             .show()
     }
 

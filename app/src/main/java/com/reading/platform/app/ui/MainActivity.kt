@@ -22,6 +22,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         ensureGuest()
+        checkForRelease()
 
         binding.bottomNav.setOnItemSelectedListener { item ->
             val index = when (item.itemId) {
@@ -46,6 +47,11 @@ class MainActivity : AppCompatActivity() {
                 toast("网络不可用，请检查连接后重试")
             }
         }
+    }
+
+    /** 启动静默检查新版本，有更新才弹窗；失败不打扰 */
+    private fun checkForRelease() {
+        lifecycleScope.launch { ReleaseNotifier.check(this@MainActivity, manual = false) }
     }
 
     /** 「我的」退出登录后回调：换回游客身份并回书城，书架的游客文案由各自 onResume 刷新 */

@@ -164,13 +164,13 @@ RELEASE_KEY_PASSWORD=***
 - `../reading-platform-server` — 后端服务
 - `../reading-platform-admin` — 管理后台
 
+## 许可
+
+[MIT](LICENSE)
+
 ## 联系与咨询
 
 - 联系邮箱：[cxb_work@aliyun.com](mailto:cxb_work@aliyun.com)
 - 可承接：软件定制、运维托管、生产问题排查
 - 了解更多：[smallanorak.github.io](https://smallanorak.github.io/)
-
-## 许可
-
-[MIT](LICENSE)
 

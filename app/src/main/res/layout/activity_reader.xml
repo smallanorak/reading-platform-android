@@ -35,15 +35,6 @@
             android:textSize="14sp" />
 
         <ImageButton
-            android:id="@+id/btnToc"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="目录"
-            android:src="@drawable/ic_library_list"
-            app:tint="@color/text_primary" />
-
-        <ImageButton
             android:id="@+id/btnBookmark"
             android:layout_width="44dp"
             android:layout_height="44dp"
@@ -100,11 +91,23 @@
         android:paddingEnd="8dp">
 
         <Button
+            android:id="@+id/btnToc"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:minWidth="0dp"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:text="目录"
+            android:textSize="13sp" />
+
+        <Button
             android:id="@+id/btnPrev"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="0dp"
             android:layout_height="40dp"
             android:layout_weight="1"
+            android:minWidth="0dp"
             android:text="上一章"
             android:textSize="13sp" />
 
@@ -121,6 +124,7 @@
             android:layout_width="0dp"
             android:layout_height="40dp"
             android:layout_weight="1"
+            android:minWidth="0dp"
             android:text="下一章"
             android:textSize="13sp" />
     </LinearLayout>

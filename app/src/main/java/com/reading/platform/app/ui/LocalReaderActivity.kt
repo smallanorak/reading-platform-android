@@ -7,7 +7,6 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.reading.platform.app.data.Session
 import com.reading.platform.app.databinding.ActivityReaderBinding
 import com.reading.platform.app.reader.LocalBookParser
@@ -155,12 +154,13 @@ class LocalReaderActivity : AppCompatActivity() {
             toast(if (loading) "正在解析书籍，请稍候" else "没有可用的目录")
             return
         }
-        val labels = chapters.map { "${it.index + 1}. ${it.title}" }.toTypedArray()
-        MaterialAlertDialogBuilder(this)
-            .setTitle("目录（${chapters.size} 节）")
-            .setItems(labels) { _, which -> openChapter(which) }
-            .setNegativeButton("关闭", null)
-            .show()
+        val labels = chapters.map { "${it.index + 1}. ${it.title}" }
+        TocDialog.show(
+            host = this,
+            title = "目录（${chapters.size} 节）",
+            entries = labels,
+            currentIndex = chapterIndex
+        ) { which -> openChapter(which) }
     }
 
     private fun applyChrome() {
@@ -168,9 +168,10 @@ class LocalReaderActivity : AppCompatActivity() {
         binding.root.setBackgroundColor(t.theme.bg)
         binding.topBar.setBackgroundColor(t.theme.barBg)
         binding.bottomBar.setBackgroundColor(t.theme.barBg)
-        listOf(binding.btnBack, binding.btnToc, binding.btnSettings)
+        listOf(binding.btnBack, binding.btnSettings)
             .forEach { it.setColorFilter(t.theme.iconTint) }
         binding.tvChapterTitle.setTextColor(t.theme.fgSecondary)
+        binding.btnToc.setTextColor(t.theme.link)
         binding.btnPrev.setTextColor(t.theme.link)
         binding.btnNext.setTextColor(t.theme.link)
         binding.tvProgress.setTextColor(t.theme.fgSecondary)

@@ -146,67 +146,114 @@
             android:layout_height="match_parent"
             android:orientation="vertical">
 
-            <HorizontalScrollView
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@color/surface"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
                 android:paddingTop="6dp"
-                android:paddingBottom="8dp"
-                android:scrollbars="none">
+                android:paddingBottom="8dp">
 
-                <com.google.android.material.chip.ChipGroup
-                    android:id="@+id/chipGroup"
-                    android:layout_width="wrap_content"
+                <TextView
+                    android:layout_width="44dp"
                     android:layout_height="wrap_content"
-                    android:paddingStart="14dp"
-                    android:paddingEnd="14dp"
-                    app:chipSpacingHorizontal="8dp"
-                    app:selectionRequired="true"
-                    app:singleLine="true"
-                    app:singleSelection="true" />
-            </HorizontalScrollView>
+                    android:layout_marginStart="16dp"
+                    android:text="分类"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
 
-            <HorizontalScrollView
-                android:id="@+id/scrollChildCategory"
+                <HorizontalScrollView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:scrollbars="none">
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/chipGroup"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:paddingStart="4dp"
+                        android:paddingEnd="14dp"
+                        app:chipSpacingHorizontal="8dp"
+                        app:selectionRequired="true"
+                        app:singleLine="true"
+                        app:singleSelection="true" />
+                </HorizontalScrollView>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/rowChildCategory"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@color/surface"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
                 android:paddingBottom="8dp"
-                android:scrollbars="none"
                 android:visibility="gone">
 
-                <com.google.android.material.chip.ChipGroup
-                    android:id="@+id/chipGroupChild"
-                    android:layout_width="wrap_content"
+                <TextView
+                    android:layout_width="44dp"
                     android:layout_height="wrap_content"
-                    android:paddingStart="22dp"
-                    android:paddingEnd="14dp"
-                    app:chipSpacingHorizontal="8dp"
-                    app:selectionRequired="true"
-                    app:singleLine="true"
-                    app:singleSelection="true" />
-            </HorizontalScrollView>
+                    android:layout_marginStart="16dp"
+                    android:text="子类"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
+
+                <HorizontalScrollView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:scrollbars="none">
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/chipGroupChild"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:paddingStart="4dp"
+                        android:paddingEnd="14dp"
+                        app:chipSpacingHorizontal="8dp"
+                        app:selectionRequired="true"
+                        app:singleLine="true"
+                        app:singleSelection="true" />
+                </HorizontalScrollView>
+            </LinearLayout>
 
             <!-- 年代筛选：与主题分类叠加，全部 / 古籍 / 近现代 / 译著 -->
-            <HorizontalScrollView
-                android:id="@+id/scrollEra"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@color/surface"
-                android:paddingBottom="8dp"
-                android:scrollbars="none">
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingBottom="8dp">
 
-                <com.google.android.material.chip.ChipGroup
-                    android:id="@+id/chipGroupEra"
-                    android:layout_width="wrap_content"
+                <TextView
+                    android:layout_width="44dp"
                     android:layout_height="wrap_content"
-                    android:paddingStart="22dp"
-                    android:paddingEnd="14dp"
-                    app:chipSpacingHorizontal="8dp"
-                    app:selectionRequired="true"
-                    app:singleLine="true"
-                    app:singleSelection="true" />
-            </HorizontalScrollView>
+                    android:layout_marginStart="16dp"
+                    android:text="年代"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
+
+                <HorizontalScrollView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:scrollbars="none">
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/chipGroupEra"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:paddingStart="4dp"
+                        android:paddingEnd="14dp"
+                        app:chipSpacingHorizontal="8dp"
+                        app:selectionRequired="true"
+                        app:singleLine="true"
+                        app:singleSelection="true" />
+                </HorizontalScrollView>
+            </LinearLayout>
 
             <!-- 继续阅读常驻条：属于用户级入口，不放在结果列表 header 里，
                  分类筛选或切换布局时都不消失 -->
@@ -294,25 +341,41 @@
             android:orientation="vertical"
             android:visibility="gone">
 
-            <HorizontalScrollView
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@color/surface"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
                 android:paddingTop="6dp"
-                android:paddingBottom="8dp"
-                android:scrollbars="none">
+                android:paddingBottom="8dp">
 
-                <com.google.android.material.chip.ChipGroup
-                    android:id="@+id/chipOriginStatus"
-                    android:layout_width="wrap_content"
+                <TextView
+                    android:layout_width="44dp"
                     android:layout_height="wrap_content"
-                    android:paddingStart="14dp"
-                    android:paddingEnd="14dp"
-                    app:chipSpacingHorizontal="8dp"
-                    app:selectionRequired="true"
-                    app:singleLine="true"
-                    app:singleSelection="true" />
-            </HorizontalScrollView>
+                    android:layout_marginStart="16dp"
+                    android:text="状态"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
+
+                <HorizontalScrollView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:scrollbars="none">
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/chipOriginStatus"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:paddingStart="4dp"
+                        android:paddingEnd="14dp"
+                        app:chipSpacingHorizontal="8dp"
+                        app:selectionRequired="true"
+                        app:singleLine="true"
+                        app:singleSelection="true" />
+                </HorizontalScrollView>
+            </LinearLayout>
 
             <View
                 android:layout_width="match_parent"

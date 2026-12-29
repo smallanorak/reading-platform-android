@@ -285,9 +285,10 @@ class ReaderActivity : AppCompatActivity() {
         binding.root.setBackgroundColor(t.theme.bg)
         binding.topBar.setBackgroundColor(t.theme.barBg)
         binding.bottomBar.setBackgroundColor(t.theme.barBg)
-        listOf(binding.btnBack, binding.btnToc, binding.btnBookmark, binding.btnNote, binding.btnSettings)
+        listOf(binding.btnBack, binding.btnBookmark, binding.btnNote, binding.btnSettings)
             .forEach { it.setColorFilter(t.theme.iconTint) }
         binding.tvChapterTitle.setTextColor(t.theme.fgSecondary)
+        binding.btnToc.setTextColor(t.theme.link)
         binding.btnPrev.setTextColor(t.theme.link)
         binding.btnNext.setTextColor(t.theme.link)
         binding.tvProgress.setTextColor(t.theme.fgSecondary)
@@ -476,20 +477,22 @@ class ReaderActivity : AppCompatActivity() {
             return
         }
         val labels = chapters.map { "${it.chapterNo}. ${it.title}${if (it.locked) "（需注册）" else ""}" }
-        MaterialAlertDialogBuilder(this)
-            .setTitle("目录")
-            .setItems(labels.toTypedArray()) { _, which ->
-                val target = chapters[which]
-                // 目录是主动跳章，不要拿上次的章内偏移去定位
-                resumeOffset = -1
-                if (target.locked) {
-                    promptRegister(this, lifecycleScope) { loadChapter(target.chapterNo) }
-                } else {
-                    loadChapter(target.chapterNo)
-                }
+        val currentIndex = chapters.indexOfFirst { it.chapterNo == chapterNo }
+        TocDialog.show(
+            host = this,
+            title = "目录 · 第 $chapterNo 章 / 共 ${chapters.size} 章",
+            entries = labels,
+            currentIndex = currentIndex
+        ) { which ->
+            val target = chapters[which]
+            // 目录是主动跳章，不要拿上次的章内偏移去定位
+            resumeOffset = -1
+            if (target.locked) {
+                promptRegister(this, lifecycleScope) { loadChapter(target.chapterNo) }
+            } else {
+                loadChapter(target.chapterNo)
             }
-            .setNegativeButton("关闭", null)
-            .show()
+        }
     }
 
     private fun addBookmark() {

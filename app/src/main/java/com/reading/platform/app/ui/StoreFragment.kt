@@ -189,7 +189,7 @@ class StoreFragment : Fragment() {
         categoryId = id
         renderRootChips()
         val node = categories.firstOrNull { it.id == id }
-        if (node != null) renderChildChips(node) else binding.scrollChildCategory.visibility = View.GONE
+        if (node != null) renderChildChips(node) else binding.rowChildCategory.visibility = View.GONE
         selectCategory(id)
     }
 
@@ -245,7 +245,7 @@ class StoreFragment : Fragment() {
         addChip(binding.chipGroup, "全部", categoryId == null && rootId == null) {
             rootId = null
             categoryId = null
-            binding.scrollChildCategory.visibility = View.GONE
+            binding.rowChildCategory.visibility = View.GONE
             selectCategory(null)
         }
         categories.forEach { node ->
@@ -264,10 +264,10 @@ class StoreFragment : Fragment() {
     private fun renderChildChips(root: CategoryNode) {
         binding.chipGroupChild.removeAllViews()
         if (root.children.isEmpty()) {
-            binding.scrollChildCategory.visibility = View.GONE
+            binding.rowChildCategory.visibility = View.GONE
             return
         }
-        binding.scrollChildCategory.visibility = View.VISIBLE
+        binding.rowChildCategory.visibility = View.VISIBLE
         addChip(binding.chipGroupChild, "全部", categoryId == root.id) {
             selectCategory(root.id)
         }

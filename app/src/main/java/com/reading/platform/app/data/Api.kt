@@ -34,7 +34,7 @@ object Api {
     private val host: String = runCatching {
         val uri = URI(baseUrl)
         "${uri.scheme}://${uri.authority}"
-    }.getOrDefault("http://www.nohub.site")
+    }.getOrDefault("https://www.nohub.site")
 
     /** 后端返回的封面/正文地址可能是相对路径，这里补全为绝对地址 */
     fun absolute(url: String?): String? {
